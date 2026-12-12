@@ -110,6 +110,7 @@ function handle_auth(string $action, string $method): void
         ]);
         $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
         Auth::login($user);
+        Mailer::sendWelcome($email, $name, $password);
         Http::ok(['csrf' => Http::csrfToken(), 'privacy_version' => $privacyVersion]);
         return;
     }

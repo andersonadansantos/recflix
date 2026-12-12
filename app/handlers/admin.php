@@ -945,6 +945,104 @@ function handle_admin(string $action, string $method): void
         return;
     }
 
+    // ---------------- E-mail: SMTP e boas-vindas ----------------
+    if (str_starts_with($path, 'email/')) {
+        $sub = substr($path, 6);
+
+        if ($sub === 'config' && $method === 'GET') {
+            $out = [
+                'smtp_enabled' => Mailer::setting('smtp_enabled', '0'),
+                'smtp_host' => Mailer::setting('smtp_host'),
+                'smtp_port' => Mailer::setting('smtp_port', '587'),
+                'smtp_secure' => Mailer::setting('smtp_secure', 'tls'),
+                'smtp_user' => Mailer::setting('smtp_user'),
+                'smtp_from_email' => Mailer::setting('smtp_from_email'),
+                'smtp_from_name' => Mailer::setting('smtp_from_name', 'RECFLIX'),
+                'site_url' => Mailer::setting('site_url'),
+                'has_password' => Mailer::setting('smtp_pass') !== '',
+                'ready' => Mailer::ready(),
+                'subject' => Mailer::subject(),
+                'body' => Mailer::body(),
+                'default_body' => Mailer::DEFAULT_BODY,
+                'login_url' => Mailer::loginUrl(),
+                'logo_url' => Mailer::logoUrl(),
+            ];
+            Http::ok($out);
+            return;
+        }
+
+        if ($sub === 'config' && $method === 'POST') {
+            adm_superonly($user);
+            $email = trim((string) Http::input($body, 'smtp_from_email', ''));
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                Http::fail('O e-mail do remetente e invalido.', 422, 'validation');
+            }
+            $site = trim((string) Http::input($body, 'site_url', ''));
+            if ($site !== '' && !preg_match('~^https?://~i', $site)) {
+                Http::fail('A URL do site deve comecar com http:// ou https://.', 422, 'validation');
+            }
+            $secure = (string) Http::input($body, 'smtp_secure', 'tls');
+            if (!in_array($secure, ['tls', 'ssl', 'none'], true)) {
+                $secure = 'tls';
+            }
+            $port = max(1, min(65535, (int) Http::input($body, 'smtp_port', 587)));
+            Mailer::save('smtp_enabled', !empty($body['smtp_enabled']) && $body['smtp_enabled'] !== '0' ? '1' : '0');
+            Mailer::save('smtp_host', mb_substr(trim((string) Http::input($body, 'smtp_host', '')), 0, 190));
+            Mailer::save('smtp_port', (string) $port);
+            Mailer::save('smtp_secure', $secure);
+            Mailer::save('smtp_user', mb_substr(trim((string) Http::input($body, 'smtp_user', '')), 0, 190));
+            Mailer::save('smtp_from_email', $email);
+            Mailer::save('smtp_from_name', mb_substr(trim((string) Http::input($body, 'smtp_from_name', 'RECFLIX')) ?: 'RECFLIX', 0, 120));
+            Mailer::save('site_url', mb_substr(rtrim($site, '/'), 0, 190));
+            if (array_key_exists('smtp_pass', $body) && (string) $body['smtp_pass'] !== '') {
+                Mailer::save('smtp_pass', (string) $body['smtp_pass']);
+            }
+            if (array_key_exists('subject', $body)) {
+                $subject = trim((string) $body['subject']);
+                Mailer::save('welcome_email_subject', $subject !== '' ? mb_substr($subject, 0, 190) : Mailer::DEFAULT_SUBJECT);
+            }
+            if (array_key_exists('body', $body)) {
+                $html = trim((string) $body['body']);
+                Mailer::save('welcome_email_body', $html !== '' ? $html : Mailer::DEFAULT_BODY);
+            }
+            Http::ok(['message' => 'Configuracao de e-mail salva.', 'ready' => Mailer::ready()]);
+            return;
+        }
+
+        if ($sub === 'test' && $method === 'POST') {
+            adm_superonly($user);
+            $to = trim((string) Http::input($body, 'to', ''));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                Http::fail('Informe um e-mail de destino valido.', 422, 'validation');
+            }
+            $res = Mailer::test($to);
+            if (!$res['ok']) {
+                Http::fail($res['message'], 422, 'smtp');
+            }
+            Http::ok(['message' => $res['message']]);
+            return;
+        }
+
+        if ($sub === 'preview') {
+            $html = trim((string) Http::input($body, 'body', ''));
+            if ($html === '') {
+                $html = Mailer::body();
+            }
+            $sample = Mailer::fill($html, [
+                'nome' => 'Maria Silva',
+                'email' => 'maria@exemplo.com',
+                'senha' => 'SenhaExemplo2026',
+                'link_login' => htmlspecialchars(Mailer::loginUrl(), ENT_QUOTES, 'UTF-8'),
+                'site' => htmlspecialchars(Mailer::setting('site_name', 'RECFLIX'), ENT_QUOTES, 'UTF-8'),
+            ]);
+            Http::ok(['html' => Mailer::wrap($sample)]);
+            return;
+        }
+
+        Http::fail('Acao de e-mail desconhecida.', 404, 'not_found');
+        return;
+    }
+
     // ---------------- Integracao TMDB ----------------
     if (str_starts_with($path, 'tmdb/')) {
         $sub = substr($path, 5);

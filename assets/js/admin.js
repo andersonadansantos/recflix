@@ -30,6 +30,7 @@ const AdminApp = (() => {
     { id: 'users', label: 'Usuarios', href: '#/users', icon: ICONS.user, superOnly: true },
     { id: 'privacy', label: 'Privacidade', href: '#/privacy', icon: ICONS.info, superOnly: true },
     { id: 'deletions', label: 'Exclusoes de conta', href: '#/deletions', icon: ICONS.close, superOnly: true },
+    { id: 'email', label: 'E-mail', href: '#/email', icon: ICONS.info, superOnly: true },
     { id: 'settings', label: 'Configuracoes', href: '#/settings', icon: ICONS.settings, superOnly: true },
   ];
 
@@ -220,6 +221,7 @@ const AdminApp = (() => {
       deletions: renderDeletions,
       ads: renderAds,
       users: renderUsers,
+      email: renderEmailConfig,
       settings: renderSettings,
       episodes: () => renderEpisodes(parseInt(parts[1], 10)),
     };
@@ -1282,6 +1284,120 @@ const AdminApp = (() => {
       wrap.appendChild(item);
     });
     main.appendChild(wrap);
+  }
+
+  /* ---------- E-mail (SMTP e boas-vindas) ---------- */
+  async function renderEmailConfig(main) {
+    const d = await API.get('admin/email/config');
+    clear(main);
+
+    const enabled = el('input', { type: 'checkbox', checked: d.smtp_enabled === '1' });
+    const host = el('input', { class: 'input', value: d.smtp_host || '', placeholder: 'smtp.seuprovedor.com' });
+    const port = el('input', { class: 'input', type: 'number', min: '1', max: '65535', value: d.smtp_port || '587' });
+    const secure = el('select', { class: 'select' }, ...[['tls', 'STARTTLS (porta 587)'], ['ssl', 'SSL direto (porta 465)'], ['none', 'Sem criptografia']].map(([v, l]) => el('option', { value: v, text: l, selected: (d.smtp_secure || 'tls') === v })));
+    const user = el('input', { class: 'input', value: d.smtp_user || '', placeholder: 'usuario@seuprovedor.com', autocomplete: 'off' });
+    const pass = el('input', { class: 'input', type: 'password', value: '', placeholder: d.has_password ? '•••••••• (senha salva)' : 'Senha do SMTP', autocomplete: 'new-password' });
+    const fromEmail = el('input', { class: 'input', value: d.smtp_from_email || '', placeholder: 'contato@seudominio.com' });
+    const fromName = el('input', { class: 'input', value: d.smtp_from_name || 'RECFLIX', placeholder: 'RECFLIX' });
+    const siteUrl = el('input', { class: 'input', value: d.site_url || '', placeholder: d.login_url });
+
+    const subject = el('input', { class: 'input', value: d.subject || '', placeholder: 'Bem-vindo ao RECFLIX' });
+    const body = el('textarea', { class: 'input', rows: '16', spellcheck: 'false', style: 'font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.6;min-height:320px' });
+    body.value = d.body || d.default_body || '';
+    const preview = el('iframe', { style: 'width:100%;height:520px;border:1px solid #2a2a2a;border-radius:10px;background:#fff', sandbox: 'allow-popups allow-popups-to-escape-sandbox', title: 'Previa do e-mail' });
+
+    const testTo = el('input', { class: 'input', value: d.smtp_from_email || '', placeholder: 'seu@email.com' });
+
+    const loadPreview = async () => {
+      try {
+        const res = await API.post('admin/email/preview', { body: body.value });
+        preview.srcdoc = res.html;
+      } catch (err) { toast(err.message, 'error'); }
+    };
+
+    const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar configuracao' });
+    saveBtn.addEventListener('click', async () => {
+      loadingButton(saveBtn, true, 'Salvando...');
+      try {
+        const res = await API.post('admin/email/config', {
+          smtp_enabled: enabled.checked,
+          smtp_host: host.value.trim(),
+          smtp_port: port.value,
+          smtp_secure: secure.value,
+          smtp_user: user.value.trim(),
+          smtp_pass: pass.value,
+          smtp_from_email: fromEmail.value.trim(),
+          smtp_from_name: fromName.value.trim(),
+          site_url: siteUrl.value.trim(),
+          subject: subject.value.trim(),
+          body: body.value,
+        });
+        pass.value = '';
+        toast(res.message);
+        await loadPreview();
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
+    });
+
+    const testBtn = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Enviar teste' });
+    testBtn.addEventListener('click', async () => {
+      loadingButton(testBtn, true, 'Enviando...');
+      try {
+        const res = await API.post('admin/email/test', { to: testTo.value.trim() });
+        toast(res.message);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(testBtn, false); }
+    });
+
+    const resetBtn = btn('Restaurar padrao', 'btn-ghost', async () => {
+      body.value = d.default_body || '';
+      subject.value = 'Bem-vindo ao RECFLIX';
+      await loadPreview();
+      toast('Modelo padrao carregado. Clique em salvar.', 'info');
+    });
+
+    main.appendChild(header('E-mail', 'Servidor de envio e e-mail de boas-vindas do cadastro.', [resetBtn, saveBtn]));
+
+    main.appendChild(el('div', { class: 'admin-card' },
+      el('h2', { text: 'Servidor SMTP' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field' }, el('label', { class: 'checkbox-line' }, enabled, 'Ativar envio de e-mail')),
+        el('div', { class: 'field' }, el('label', { text: 'Servidor (host)' }), host),
+        el('div', { class: 'field' }, el('label', { text: 'Porta' }), port),
+        el('div', { class: 'field' }, el('label', { text: 'Seguranca' }), secure),
+        el('div', { class: 'field' }, el('label', { text: 'Usuario' }), user),
+        el('div', { class: 'field' }, el('label', { text: 'Senha' }), pass),
+        el('div', { class: 'field' }, el('label', { text: 'E-mail do remetente' }), fromEmail),
+        el('div', { class: 'field' }, el('label', { text: 'Nome do remetente' }), fromName),
+      ),
+      el('div', { class: 'form-help', style: 'margin-top:8px' }, 'A senha fica guardada no banco e nunca volta para a tela. Deixe o campo vazio para manter a senha atual.'),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Endereco do site' }),
+      el('div', { class: 'form-grid' }, el('div', { class: 'field' }, el('label', { text: 'URL publica (usada no link e na logo do e-mail)' }), siteUrl)),
+      el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Em branco, o sistema usa o endereco desta pagina. Link de login: ', el('code', { text: d.login_url })),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Teste de envio' }),
+      el('div', { class: 'form-grid' }, el('div', { class: 'field' }, el('label', { text: 'Enviar para' }), testTo)),
+      el('div', { style: 'margin-top:12px' }, testBtn),
+    ));
+
+    main.appendChild(el('div', { class: 'admin-card' },
+      el('h2', { text: 'E-mail de boas-vindas' }),
+      el('p', { class: 'form-help', text: 'Enviado automaticamente quando alguem cria uma conta com senha. A faixa preta com a logo no topo e fixa; o texto abaixo e editavel.' }),
+      el('div', { class: 'form-grid' }, el('div', { class: 'field' }, el('label', { text: 'Assunto' }), subject)),
+      el('div', { class: 'field', style: 'margin-top:14px' },
+        el('label', { text: 'Mensagem (HTML)' }),
+        body,
+      ),
+      el('div', { class: 'form-help', style: 'margin-top:8px' },
+        'Marcas disponiveis: ', el('code', { text: '{{nome}}' }), ', ', el('code', { text: '{{email}}' }), ', ', el('code', { text: '{{senha}}' }), ', ', el('code', { text: '{{link_login}}' }), ', ', el('code', { text: '{{site}}' }), '.'),
+      el('div', { style: 'display:flex;gap:10px;margin-top:14px' }, btn('Atualizar previa', 'btn-ghost', loadPreview), saveBtn),
+    ));
+
+    main.appendChild(el('div', { class: 'admin-card flat' },
+      el('h2', { text: 'Previa' }),
+      preview,
+    ));
+
+    loadPreview();
   }
 
   /* ---------- Configuracoes ---------- */
