@@ -1,0 +1,39 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /api.php
+Disallow: /app/
+Disallow: /bin/
+Disallow: /config/
+Disallow: /storage/
+Disallow: /tools/
+
+# Buscadores e motores generativos podem ler o catalogo publico.
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+# Sitemap: informe a URL absoluta em https://SEU-DOMINIO/recflix/sitemap.xml

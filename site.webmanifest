@@ -1,0 +1,27 @@
+{
+  "name": "RECFLIX — Filmes, séries e TV ao vivo",
+  "short_name": "RECFLIX",
+  "description": "Plataforma de streaming que organiza filmes, séries, animações e canais ao vivo de listas M3U autorizadas.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "categories": ["entertainment", "video"],
+  "icons": [
+    {
+      "src": "assets/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

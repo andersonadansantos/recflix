@@ -1,0 +1,37 @@
+# RECFLIX - configuracao do Apache
+Options -Indexes
+
+# Sitemap dinamico tambem acessivel como sitemap.xml
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
+  RewriteRule ^politica-de-privacidade/?$ privacy.php [L,QSA]
+  RewriteRule ^excluir-conta/?$ excluir-conta.php [L,QSA]
+</IfModule>
+DirectoryIndex index.html
+AddDefaultCharset UTF-8
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Paginas HTML sempre revalidadas (assets levam versao na URL)
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# Bloqueia acesso direto a arquivos sensiveis
+<FilesMatch "^(composer\.(json|lock)|package(-lock)?\.json|README\.md|\.env.*|\.git.*)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+</IfModule>

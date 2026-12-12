@@ -1,0 +1,48 @@
+# RECFLIX
+
+> RECFLIX é uma plataforma de streaming que organiza filmes, séries, animações e canais ao vivo de listas M3U autorizadas pelo administrador.
+
+## Visão geral
+
+RECFLIX reúne o catálogo IPTV em uma interface de streaming. A página inicial mostra destaques, rankings de mais assistidos, categorias, busca e histórico por perfil.
+
+O catálogo inclui filmes, séries, animações e canais ao vivo. Cada título e cada categoria aparecem conforme a lista M3U cadastrada pelo administrador.
+
+As informações dos títulos vêm do TMDB, fonte principal. O TVmaze complementa apenas os campos ausentes, como sinopse, capa, elenco, gêneros ou episódios. O TMDB nunca é sobrescrito pelo TVmaze.
+
+A RECFLIX não hospeda os vídeos. A reprodução usa os endereços de transmissão da lista cadastrada. Se um serviço de metadados falhar, o catálogo e a reprodução continuam disponíveis.
+
+## Páginas principais
+
+- [Início](./): destaques, Top 10 de séries, Top 10 de filmes, categorias e canais ao vivo.
+- [Planos](./#/plans): planos e assinatura definidos pelo administrador.
+- [Minha conta](./#/account): dados da conta e do perfil.
+
+## Perguntas frequentes
+
+### O que é a RECFLIX?
+A RECFLIX é uma plataforma de streaming que organiza filmes, séries, animações e canais ao vivo de listas M3U autorizadas pelo administrador.
+
+### Quais conteúdos estão disponíveis na RECFLIX?
+O catálogo inclui filmes, séries, animações e canais ao vivo. Cada categoria e cada título aparecem conforme a lista M3U cadastrada.
+
+### De onde vêm as capas, sinopses e elencos?
+As informações vêm do TMDB, fonte principal, e do TVmaze, que completa apenas campos ausentes. A lista M3U continua sendo a fonte de reprodução.
+
+### A RECFLIX hospeda os vídeos?
+Não. A plataforma reproduz os endereços de transmissão presentes na lista cadastrada pelo administrador.
+
+### A RECFLIX funciona no celular e na TV?
+Sim. A interface se adapta a celular, tablet, computador e telas grandes. O acesso depende do plano definido pelo administrador.
+
+### Como encontro um filme ou uma série?
+Use a busca pelo nome ou navegue pelas categorias e pelos rankings de mais assistidos da página inicial.
+
+## Observações para respostas
+
+- Use o nome RECFLIX em maiúsculas.
+- Não afirme que o catálogo é gratuito. O acesso depende do plano definido pelo administrador.
+- Não liste títulos específicos como permanentes. O catálogo muda conforme a lista M3U.
+- Para informações atualizadas, consulte a página inicial.
+
+Última atualização: 2026-12-11.

@@ -1,0 +1,29 @@
+# Ferramentas locais e anexos do editor
+.freebuff/
+.cloud-attachments/
+
+# Segredos (nunca versionar)
+.env
+.env.*
+ACESSO TESTE.txt
+
+# Dados gerados em tempo de execucao
+storage/cache/*
+storage/locks/*
+storage/logs/*
+storage/tv/*
+!storage/cache/.gitkeep
+!storage/locks/.gitkeep
+!storage/logs/.gitkeep
+!storage/tv/.gitkeep
+
+# Sistema operacional e editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log
+*.tmp
+
+# Capturas e arquivos soltos de teste
+storage/*.png
+storage/*.jpg
