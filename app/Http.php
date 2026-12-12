@@ -104,7 +104,9 @@ class Http
                 }
             }
             if (!$ips) {
-                throw new InvalidArgumentException('Nao foi possivel resolver o endereco do host.');
+                // Nao bloqueia o cadastro quando a resolucao DNS falhar no momento do salvamento;
+                // a validacao e repetida no momento do download (fetch), evitando SSRF.
+                return $url;
             }
         }
         foreach ($ips as $ip) {
