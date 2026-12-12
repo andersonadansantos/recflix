@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="stylesheet" href="assets/css/app.css?v=20261259">
+<link rel="stylesheet" href="assets/css/app.css?v=20261260">
 <style>
   .tv-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #1a0b0c 0%, #080808 62%); }
   .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 4vw; }
@@ -40,6 +40,28 @@
   .tv-bigplay.on { display: grid; }
   .tv-bigplay span { width: 92px; height: 92px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85); background: rgba(0, 0, 0, .45); display: grid; place-items: center; }
   .tv-bigplay svg { width: 38px; height: 38px; margin-left: 5px; }
+
+  /* TV Full HD: tela grande, lida a distancia */
+  @media (min-width: 1600px) and (min-aspect-ratio: 16/9) {
+    .tv-head { padding: 3vh 4vw; }
+    .tv-head .brand-logo { height: 46px; }
+    .tv-head .muted { font-size: 18px !important; }
+    .tv-card { width: min(760px, 90vw); padding: 56px 60px; border-radius: 26px; }
+    .tv-card h1 { font-size: 46px; margin-bottom: 14px; }
+    .tv-card p { font-size: 20px; line-height: 1.5; margin-bottom: 26px; }
+    .tv-code-input { font-size: 50px; padding: 22px 14px; letter-spacing: .34em; }
+    .tv-code-note { font-size: 17px; margin-top: 16px; }
+    .tv-card .btn { font-size: 22px; padding: 20px 34px; }
+    .tv-error { font-size: 18px; padding: 14px 16px; }
+    .tv-bar { padding: 26px 34px; gap: 20px; }
+    .tv-bar strong { font-size: 24px; }
+    .tv-bar small { font-size: 18px; }
+    .tv-chip { font-size: 15px; padding: 6px 12px; }
+    .tv-bar .icon-btn { width: 54px; height: 54px; }
+    .tv-bar .icon-btn svg { width: 28px; height: 28px; }
+    .tv-bigplay span { width: 140px; height: 140px; }
+    .tv-bigplay svg { width: 58px; height: 58px; }
+  }
 </style>
 </head>
 <body>
@@ -85,6 +107,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-<script src="assets/js/tv.js?v=20261259" defer></script>
+<script src="assets/js/tv.js?v=20261260" defer></script>
 </body>
 </html>

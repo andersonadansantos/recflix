@@ -20,6 +20,12 @@ const App = (() => {
       if (big && noHover && /tv|android/i.test(platform)) {
         return true;
       }
+      // TV Full HD: tela grande (1920x1080 ou mais) sem mouse nem toque preciso.
+      const noFinePointer = window.matchMedia ? !matchMedia('(any-pointer: fine)').matches : true;
+      const fullHd = screen.width >= 1600 && screen.height >= 800;
+      if (fullHd && noFinePointer) {
+        return true;
+      }
     } catch (e) { /* ambiente sem APIs de TV */ }
     return false;
   }

@@ -1139,3 +1139,77 @@ button { cursor: pointer; }
   .profiles-screen { padding: calc(64px + env(safe-area-inset-top)) 18px 50px; }
   .profile-tile:hover .avatar { transform: none; box-shadow: none; }
 }
+
+/* ---------- TV Full HD (1920x1080) ---------- */
+/* Layout de 10 pes: letras maiores, margens de overscan e foco bem visivel. */
+@media (min-width: 1600px) and (min-aspect-ratio: 16/9) {
+  .tv-mode { --header-h: calc(104px + env(safe-area-inset-top)); }
+
+  .tv-mode .topbar {
+    height: calc(104px + env(safe-area-inset-top));
+    padding-left: max(3.5vw, env(safe-area-inset-left));
+    padding-right: max(3.5vw, env(safe-area-inset-right));
+    gap: 40px;
+  }
+  .tv-mode .brand-logo { height: 42px; }
+  .tv-mode .main-nav { font-size: 20px; gap: 34px; }
+  .tv-mode .topbar-right { gap: 22px; }
+  .tv-mode .search-box { width: 320px; }
+  .tv-mode .search-box input { font-size: 18px; }
+
+  .tv-mode .hero {
+    min-height: 62vh;
+    padding-left: max(3.5vw, env(safe-area-inset-left));
+    padding-right: max(3.5vw, env(safe-area-inset-right));
+  }
+  .tv-mode .hero h1 { font-size: clamp(54px, 4.1vw, 96px); }
+  .tv-mode .hero-desc { font-size: clamp(19px, 1.05vw, 26px); max-width: 940px; }
+  .tv-mode .hero-meta { font-size: clamp(17px, .95vw, 22px); }
+  .tv-mode .hero-actions .btn { padding: 17px 34px; font-size: 20px; }
+
+  .tv-mode .row { margin-bottom: 52px; }
+  .tv-mode .row-head { padding: 0 max(3.5vw, env(safe-area-inset-left)); }
+  .tv-mode .row-title { font-size: clamp(26px, 1.7vw, 40px); }
+  .tv-mode .row-track { gap: 20px; padding: 14px max(3.5vw, env(safe-area-inset-left)) 26px; }
+  .tv-mode .card { width: clamp(240px, 13.4vw, 300px); }
+  .tv-mode .card-top10 { width: clamp(320px, 19vw, 420px); }
+  .tv-mode .card-title-in { font-size: 17px; }
+  .tv-mode .card-info .meta { font-size: 14px; }
+  .tv-mode .card-actions button { width: 40px; height: 40px; }
+
+  .tv-mode .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 26px 20px; }
+  .tv-mode .btn { font-size: 18px; }
+  .tv-mode .btn-lg { padding: 17px 36px; font-size: 20px; }
+  .tv-mode .chip { font-size: 16px; padding: 11px 20px; }
+  .tv-mode .section-title { font-size: clamp(26px, 1.6vw, 34px); }
+
+  .tv-mode .detail-hero,
+  .tv-mode .detail-body,
+  .tv-mode .tmdb-facts,
+  .tv-mode .tmdb-block {
+    padding-left: max(3.5vw, env(safe-area-inset-left));
+    padding-right: max(3.5vw, env(safe-area-inset-right));
+  }
+  .tv-mode .detail-info h1 { font-size: clamp(40px, 3.2vw, 64px); }
+  .tv-mode .episode { padding: 18px 16px; }
+
+  .tv-mode .modal { width: min(760px, 92vw); padding: 34px; }
+  .tv-mode .modal h3 { font-size: 32px; }
+  .tv-mode .modal .input,
+  .tv-mode .modal .select { font-size: 18px; padding: 15px; }
+  .tv-mode .modal-actions .btn { font-size: 18px; }
+  .tv-mode .profile-tile { width: 180px; }
+  .tv-mode .plan-card { padding: 30px; }
+
+  /* Foco a distancia: borda grossa e sombra, sem depender do mouse */
+  .tv-mode a:focus,
+  .tv-mode button:focus,
+  .tv-mode input:focus,
+  .tv-mode select:focus,
+  .tv-mode textarea:focus { outline: 4px solid #fff; outline-offset: 4px; }
+  .tv-mode .card:focus { box-shadow: 0 0 0 5px #fff, 0 24px 60px rgba(0, 0, 0, .85); }
+}
+
+/* TV nao tem mouse: evita efeitos de passar o cursor */
+.tv-mode .card:hover { transform: none; }
+.tv-mode .card:hover .card-poster { transform: none; }
