@@ -923,7 +923,7 @@ const App = (() => {
         el('button', { type: 'button', role: 'menuitem', onclick: () => { closeProfileMenu(); setTvMode(!State.tvMode); } }, el('span', { html: ICONS.tv }), State.tvMode ? 'Desativar modo TV' : 'Ativar modo TV'),
         el('a', { href: '#/plans', role: 'menuitem' }, el('span', { html: ICONS.star }), 'Planos e assinatura'),
         State.user.role !== 'user'
-          ? el('a', { href: 'admin.html', role: 'menuitem' }, el('span', { html: ICONS.list }), 'Painel administrativo')
+          ? el('a', { href: 'admin', role: 'menuitem' }, el('span', { html: ICONS.list }), 'Painel administrativo')
           : null,
         el('div', { class: 'sep' }),
         el('button', { type: 'button', role: 'menuitem', onclick: () => { closeProfileMenu(); logout(); } }, el('span', { html: ICONS.logout }), 'Sair'),
@@ -1011,7 +1011,7 @@ const App = (() => {
         emptyState('Seu catalogo esta vazio',
           'Nenhum conteudo foi importado ainda. O administrador deve cadastrar uma lista M3U no painel administrativo para popula o catalogo.',
           'Depois da importacao, filmes, series e canais aparecem aqui automaticamente.',
-          State.user && State.user.role !== 'user' ? el('a', { class: 'btn btn-primary', href: 'admin.html', text: 'Abrir painel administrativo' }) : null)));
+          State.user && State.user.role !== 'user' ? el('a', { class: 'btn btn-primary', href: 'admin', text: 'Abrir painel administrativo' }) : null)));
       return;
     }
 
@@ -1680,7 +1680,7 @@ const App = (() => {
       el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
         el('button', { class: 'btn btn-outline', type: 'button', text: 'Sair da conta', onclick: logout }),
         el('a', { class: 'btn btn-ghost', href: '#/history', text: 'Ver historico' }),
-        State.user.role !== 'user' ? el('a', { class: 'btn btn-ghost', href: 'admin.html', text: 'Painel administrativo' }) : null,
+        State.user.role !== 'user' ? el('a', { class: 'btn btn-ghost', href: 'admin', text: 'Painel administrativo' }) : null,
       ),
       el('div', { style: 'margin-top:16px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px' },
         el('button', { class: 'btn btn-danger', type: 'button', text: 'Excluir minha conta', onclick: () => openDeleteAccountModal() }),

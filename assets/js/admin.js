@@ -139,7 +139,7 @@ const AdminApp = (() => {
       el('p', { style: 'font-size:11px;letter-spacing:.2em;color:#8c8c8c;margin:6px 0 22px', text: 'PAINEL ADMINISTRATIVO' }),
       form,
       el('div', { style: 'display:flex;justify-content:space-between;margin-top:16px;font-size:12px' },
-        el('a', { href: 'index.html', style: 'color:#cfcfcf', text: 'Ir para o site' }),
+        el('a', { href: './', style: 'color:#cfcfcf', text: 'Ir para o site' }),
         el('span', { style: 'color:#777', text: 'Acesso restrito' }),
       ),
     )));
@@ -152,8 +152,8 @@ const AdminApp = (() => {
       el('h1', { text: 'Acesso restrito' }),
       el('p', { class: 'sub', text: 'Sua conta nao tem permissao de administrador.' }),
       el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
-        el('a', { class: 'btn btn-ghost', href: 'index.html', text: 'Voltar ao site' }),
-        el('button', { class: 'btn btn-primary', text: 'Sair', onclick: async () => { try { await API.post('auth/logout'); } catch (e) { /* ignore */ } location.href = 'index.html'; } }),
+        el('a', { class: 'btn btn-ghost', href: './', text: 'Voltar ao site' }),
+        el('button', { class: 'btn btn-primary', text: 'Sair', onclick: async () => { try { await API.post('auth/logout'); } catch (e) { /* ignore */ } location.href = './'; } }),
       ),
     )));
   }
@@ -181,8 +181,8 @@ const AdminApp = (() => {
         avatarNode(state.user.name, 'red'),
         el('div', { class: 'info' }, el('strong', { text: state.user.name }), el('small', { text: state.user.role })),
       ),
-      el('a', { class: 'btn btn-ghost btn-sm', href: 'index.html', style: 'width:100%', text: 'Ver site' }),
-      el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Sair', onclick: async () => { try { await API.post('auth/logout'); } catch (e) { /* ignore */ } location.href = 'index.html'; } }),
+      el('a', { class: 'btn btn-ghost btn-sm', href: './', style: 'width:100%', text: 'Ver site' }),
+      el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Sair', onclick: async () => { try { await API.post('auth/logout'); } catch (e) { /* ignore */ } location.href = './'; } }),
     ));
     const main = el('main', { class: 'admin-main', id: 'admin-main' });
     root.appendChild(el('div', { class: 'admin-layout' }, sidebar, main));

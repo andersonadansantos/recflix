@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="stylesheet" href="assets/css/app.css?v=20261261">
+<link rel="stylesheet" href="assets/css/app.css?v=20261262">
 <style>
   .tv-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #1a0b0c 0%, #080808 62%); }
   .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 4vw; }
@@ -67,7 +67,7 @@
 <body>
 <div class="tv-page">
   <header class="tv-head">
-    <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
+    <a class="brand" href="./"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
     <span class="muted" style="color:#8c8c8c;font-size:12.5px">Espelhamento pela TV</span>
   </header>
 
@@ -107,6 +107,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-<script src="assets/js/tv.js?v=20261261" defer></script>
+<script src="assets/js/tv.js?v=20261262" defer></script>
 </body>
 </html>

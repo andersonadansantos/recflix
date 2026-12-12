@@ -23,7 +23,7 @@ C:\xampp\php\php.exe bin\install.php admin@recflix.local "Recflix@2026"
 
 # 2. Abra a plataforma
 http://localhost/recflix/          -> site do usuário
-http://localhost/recflix/admin.html -> painel administrativo
+http://localhost/recflix/admin -> painel administrativo
 ```
 
 Troque a senha inicial em **Minha conta → Segurança** após o primeiro acesso.
@@ -73,7 +73,7 @@ C:\xampp\php\php.exe tools\sync.php --all
 ```
 api.php                  API JSON única (sessão + CSRF)
 index.html               aplicação do usuário final
-admin.html               painel administrativo independente
+admin                    painel administrativo independente
 config/config.php        configuração
 app/
   bootstrap.php          inicialização comum (web e CLI)

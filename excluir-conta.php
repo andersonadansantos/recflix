@@ -13,7 +13,7 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">
-  <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
+  <a class="brand" href="./"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
 </header>
 <main class="privacy-page" style="max-width:640px">
   <h1>Excluir conta</h1>
@@ -83,7 +83,7 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
       try {
         const res = await API.post('auth/confirm-deletion', { token: <?php echo json_encode($token); ?>, password });
         msg.textContent = res.message || 'Conta excluida.';
-        setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+        setTimeout(() => { window.location.href = './'; }, 1500);
       } catch (err) {
         msg.textContent = err.message;
         confBtn.disabled = false;

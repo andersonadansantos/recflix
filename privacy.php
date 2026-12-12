@@ -38,7 +38,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">
-  <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
+  <a class="brand" href="./"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
 </header>
 <main class="privacy-page">
   <div class="privacy-nav">
@@ -168,7 +168,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 </main>
 <footer class="footer" style="max-width:900px;margin:0 auto;padding:0 20px 40px">
   <span><?php echo htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8'); ?> — plataforma de conteudos autorizados.</span>
-  <a href="index.html">Voltar ao site</a>
+  <a href="./">Voltar ao site</a>
   <a href="excluir-conta">Excluir conta</a>
 </footer>
 </body>
