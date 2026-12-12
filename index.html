@@ -206,5 +206,12 @@
 <script src="assets/js/ui.js?v=20261262"></script>
 <script src="assets/js/player.js?v=20261262"></script>
 <script src="assets/js/app.js?v=20261262"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
 </body>
 </html>

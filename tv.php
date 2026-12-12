@@ -12,6 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="favicon.ico" sizes="any">
+<link rel="manifest" href="site.webmanifest">
 <link rel="stylesheet" href="assets/css/app.css?v=20261262">
 <style>
   .tv-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #1a0b0c 0%, #080808 62%); }
@@ -108,5 +109,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
 <script src="assets/js/tv.js?v=20261262" defer></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
