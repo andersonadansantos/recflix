@@ -182,6 +182,8 @@ const App = (() => {
       try {
         const id = window.turnstile.render(wrap, {
           sitekey: turnstileSiteKey(),
+          size: 'flexible',
+          theme: 'auto',
           callback: (token) => { wrap.dataset.token = token || ''; },
           'expired-callback': () => { delete wrap.dataset.token; },
           'error-callback': () => { delete wrap.dataset.token; },
@@ -328,7 +330,7 @@ const App = (() => {
     const error = formError();
     const email = el('input', { class: 'input', id: 'login-email', type: 'email', required: '', autocomplete: 'email', placeholder: 'voce@email.com' });
     const password = el('input', { class: 'input', id: 'login-pass', type: 'password', required: '', autocomplete: 'current-password', placeholder: 'Sua senha' });
-    const turnstileWrap = State.turnstileRequired ? createTurnstileWidget() : null;
+    const turnstileWrap = createTurnstileWidget();
     const submit = el('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit', text: 'Entrar' });
     const form = el('form', { novalidate: '' },
       error,
@@ -389,7 +391,7 @@ const App = (() => {
     const confirm = el('input', { class: 'input', id: 'reg-confirm', type: 'password', required: '', autocomplete: 'new-password', placeholder: 'Repita a senha' });
     const privacyCheck = el('input', { type: 'checkbox', id: 'reg-privacy' });
     const privacyLabel = el('label', { style: 'display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#ccc;margin:6px 0 10px' }, privacyCheck, el('span', {}, 'Li e estou ciente da ', el('a', { href: 'politica-de-privacidade', target: '_blank', rel: 'noopener', text: 'Politica de Privacidade' }), ' do Recflix.'));
-    const turnstileWrap = State.turnstileRequired ? createTurnstileWidget() : null;
+    const turnstileWrap = createTurnstileWidget();
     const submit = el('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit', text: 'Criar conta' });
     const privacyLinkBelow = el('div', { style: 'text-align:center;margin-top:10px;font-size:13px' }, el('a', { href: 'politica-de-privacidade', target: '_blank', rel: 'noopener', text: 'Politica de Privacidade', style: 'color:#fff' }));
     const form = el('form', { novalidate: '' }, error, field('Nome', name), field('E-mail', email), field('Senha', password), field('Confirmar senha', confirm), privacyLabel, turnstileWrap, submit, privacyLinkBelow);

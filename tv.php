@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="stylesheet" href="assets/css/app.css?v=20261258">
+<link rel="stylesheet" href="assets/css/app.css?v=20261259">
 <style>
   .tv-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #1a0b0c 0%, #080808 62%); }
   .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 4vw; }
@@ -85,6 +85,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-<script src="assets/js/tv.js?v=20261258" defer></script>
+<script src="assets/js/tv.js?v=20261259" defer></script>
 </body>
 </html>

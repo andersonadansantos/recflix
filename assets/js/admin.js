@@ -74,6 +74,8 @@ const AdminApp = (() => {
       try {
         const id = window.turnstile.render(wrap, {
           sitekey: turnstileSiteKey(),
+          size: 'flexible',
+          theme: 'auto',
           callback: (token) => { wrap.dataset.token = token || ''; },
           'expired-callback': () => { delete wrap.dataset.token; },
           'error-callback': () => { delete wrap.dataset.token; },
@@ -102,7 +104,7 @@ const AdminApp = (() => {
     const error = el('div', { class: 'form-error' });
     const email = el('input', { class: 'input', type: 'email', placeholder: 'E-mail do administrador', autocomplete: 'email' });
     const password = el('input', { class: 'input', type: 'password', placeholder: 'Senha', autocomplete: 'current-password' });
-    const turnstileWrap = state.turnstileRequired ? createTurnstileWidget() : null;
+    const turnstileWrap = createTurnstileWidget();
     const submit = el('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit', text: 'Entrar no painel' });
     const form = el('form', { novalidate: '' },
       error,
