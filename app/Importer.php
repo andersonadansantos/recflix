@@ -238,9 +238,19 @@ class Importer
         }
 
         if ($type === 'live') {
-            $keyBase = !empty($entry['tvg_id']) ? 'live|tvg:' . mb_strtolower($entry['tvg_id']) : 'live|' . M3U::normalize($entry['name']);
-            $key = md5($keyBase);
-            $existing = Db::one('SELECT * FROM contents WHERE type = ? AND dedupe_key = ? LIMIT 1', ['live', $key]);
+            $existing = null;
+            if (!empty($entry['tvg_id'])) {
+                $existing = Db::one('SELECT * FROM contents WHERE type = ? AND tvg_id = ? LIMIT 1', ['live', $entry['tvg_id']]);
+            }
+            if (!$existing) {
+                $existing = Db::one('SELECT * FROM contents WHERE type = ? AND normalized = ? LIMIT 1', ['live', M3U::normalize($entry['name'])]);
+            }
+            if ($existing) {
+                $key = $existing['dedupe_key'];
+            } else {
+                $keyBase = !empty($entry['tvg_id']) ? 'live|tvg:' . mb_strtolower($entry['tvg_id']) : 'live|' . M3U::normalize($entry['name']);
+                $key = md5($keyBase);
+            }
             $categoryName = M3U::liveCategory($entry['group'], $entry['name']);
         } else {
             $key = M3U::dedupeKey('movie', $entry['name']);

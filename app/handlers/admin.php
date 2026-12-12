@@ -121,11 +121,11 @@ function handle_admin(string $action, string $method): void
                 Http::fail('Limite de 50 listas M3U atingido.', 422, 'limit');
             }
         }
-        // Limite de 5 listas ativas.
+        // Limite de 10 listas ativas.
         if ($data['enabled']) {
             $active = (int) Db::val('SELECT COUNT(*) FROM m3u_lists WHERE enabled = 1' . ($id ? ' AND id <> ?' : ''), $id ? [$id] : []);
-            if ($active >= 5) {
-                Http::fail('Limite de 5 listas ativas atingido.', 422, 'limit');
+            if ($active >= 10) {
+                Http::fail('Limite de 10 listas ativas atingido.', 422, 'limit');
             }
         }
         if ($id) {
@@ -169,8 +169,8 @@ function handle_admin(string $action, string $method): void
         }
         if (!(int) $list['enabled']) {
             $active = (int) Db::val('SELECT COUNT(*) FROM m3u_lists WHERE enabled = 1');
-            if ($active >= 5) {
-                Http::fail('Limite de 5 listas ativas atingido.', 422, 'limit');
+            if ($active >= 10) {
+                Http::fail('Limite de 10 listas ativas atingido.', 422, 'limit');
             }
         }
         Db::update('m3u_lists', ['enabled' => $list['enabled'] ? 0 : 1], 'id = ?', [$id]);
@@ -229,7 +229,7 @@ function handle_admin(string $action, string $method): void
                 continue;
             }
             $active = (int) Db::val('SELECT COUNT(*) FROM m3u_lists WHERE is_server = 0 AND enabled = 1');
-            $enabled = $active < 5 ? 1 : 0;
+            $enabled = $active < 10 ? 1 : 0;
             $newId = Db::insert('m3u_lists', [
                 'name' => mb_substr($name, 0, 150),
                 'url' => $url,

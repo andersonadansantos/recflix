@@ -1,7 +1,7 @@
 /* RECFLIX - painel administrativo */
 const AdminApp = (() => {
   const root = document.getElementById('admin-root');
-  const state = { user: null, csrf: '', timer: null, section: 'dashboard', listsCache: [], turnstileSiteKey: '0x4AAAAAAGrN45WED5EHQxEK', turnstileRequired: true };
+  const state = { user: null, csrf: '', timer: null, section: 'dashboard', listsCache: [], serversCache: [], turnstileSiteKey: '0x4AAAAAAGrN45WED5EHQxEK', turnstileRequired: true };
 
   const NAV = [
     { group: 'Visao geral' },
@@ -390,7 +390,7 @@ const AdminApp = (() => {
     }
   }
 
-  /* ---------- Listas M3U (ate 50, ate 5 ativas) ---------- */
+  /* ---------- Listas M3U (ate 50, ate 10 ativas) ---------- */
   async function renderLists(main) {
     const lists = await API.get('admin/lists/list');
     state.listsCache = lists;
@@ -404,15 +404,15 @@ const AdminApp = (() => {
     const addBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Adicionar lista M3U', disabled: lists.length >= 50 });
     addBtn.addEventListener('click', () => openListModal(null));
     main.appendChild(el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px' },
-      el('div', { class: 'form-help', text: `${lists.length} de 50 listas cadastradas · ${activeCount} de 5 ativas.` }),
+      el('div', { class: 'form-help', text: `${lists.length} de 50 listas cadastradas · ${activeCount} de 10 ativas.` }),
       addBtn,
     ));
 
     const rows = lists.map((l) => {
       const toggleBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: Number(l.enabled) ? 'Desativar' : 'Ativar' });
       toggleBtn.addEventListener('click', async () => {
-        if (!Number(l.enabled) && activeCount >= 5) {
-          toast('Limite de 5 listas ativas atingido.', 'error');
+        if (!Number(l.enabled) && activeCount >= 10) {
+          toast('Limite de 10 listas ativas atingido.', 'error');
           return;
         }
         await toggleList(l);
@@ -448,12 +448,16 @@ const AdminApp = (() => {
 
   function openListModal(list) {
     const isNew = !list;
+    const activeLists = state.listsCache.filter((l) => Number(l.enabled) === 1).length;
+    const editingActive = !!(list && Number(list.enabled) === 1);
+    const canActivate = editingActive || activeLists < 10;
     const name = el('input', { class: 'input', value: list ? list.name : '', placeholder: 'Ex.: Lista principal' });
     const url = el('input', { class: 'input', value: list ? list.url : '', placeholder: 'https://servidor.com/lista.m3u' });
     const priority = el('input', { class: 'input', type: 'number', min: '1', max: '999', value: list ? list.priority : 100 });
     const interval = el('select', { class: 'select' });
     [[0, 'Somente manual'], [1, 'A cada 1 hora'], [6, 'A cada 6 horas'], [12, 'A cada 12 horas'], [24, 'Diariamente']].forEach(([v, l]) => interval.appendChild(el('option', { value: v, text: l, selected: list ? Number(list.interval_hours) === v : v === 12 })));
-    const enabled = el('input', { type: 'checkbox', checked: list ? !!Number(list.enabled) : true });
+    const enabled = el('input', { type: 'checkbox', checked: list ? !!Number(list.enabled) : canActivate });
+    if (!canActivate) enabled.disabled = true;
 
     const body = el('div', {},
       el('div', { class: 'form-grid' },
@@ -462,7 +466,8 @@ const AdminApp = (() => {
           el('div', { class: 'form-help', text: 'Somente URLs http(s) publicas. Enderecos internos (localhost, 10.x, 192.168.x) sao bloqueados por seguranca.' })),
         el('div', { class: 'field' }, el('label', { text: 'Prioridade' }), priority, el('div', { class: 'form-help', text: 'Menor numero = fonte preferida em caso de duplicidade.' })),
         el('div', { class: 'field' }, el('label', { text: 'Atualizacao automatica' }), interval),
-        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Lista ativa')),
+        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Lista ativa'),
+          !canActivate ? el('div', { class: 'form-help', text: 'Limite de 10 listas ativas atingido. Esta lista sera cadastrada como standby; ative-a desativando outra lista.' }) : null),
       ),
     );
     if (!isNew) {
@@ -560,6 +565,7 @@ const AdminApp = (() => {
   /* ---------- Servidores de conteudo (ate 5) ---------- */
   async function renderServers(main) {
     const servers = await API.get('admin/servers/list');
+    state.serversCache = servers;
     const activeCount = servers.filter((s) => Number(s.enabled) === 1).length;
     clear(main);
     main.appendChild(header('Servidores', 'Cadastre ate 5 servidores (links com porta 80) para puxar filmes e series para a plataforma.', [
@@ -622,12 +628,16 @@ const AdminApp = (() => {
 
   function openServerModal(server) {
     const isNew = !server;
+    const activeServers = state.serversCache.filter((s) => Number(s.enabled) === 1).length;
+    const editingActive = !!(server && Number(server.enabled) === 1);
+    const canActivate = editingActive || activeServers < 5;
     const name = el('input', { class: 'input', value: server ? server.name : '', placeholder: 'Ex.: Servidor principal' });
     const url = el('input', { class: 'input', value: server ? server.url : '', placeholder: 'http://servidor.com:80/lista.m3u' });
     const priority = el('input', { class: 'input', type: 'number', min: '1', max: '999', value: server ? server.priority : 100 });
     const interval = el('select', { class: 'select' });
     [[0, 'Somente manual'], [1, 'A cada 1 hora'], [6, 'A cada 6 horas'], [12, 'A cada 12 horas'], [24, 'Diariamente']].forEach(([v, l]) => interval.appendChild(el('option', { value: v, text: l, selected: server ? Number(server.interval_hours) === v : v === 12 })));
-    const enabled = el('input', { type: 'checkbox', checked: server ? !!Number(server.enabled) : true });
+    const enabled = el('input', { type: 'checkbox', checked: server ? !!Number(server.enabled) : canActivate });
+    if (!canActivate) enabled.disabled = true;
 
     const body = el('div', {},
       el('div', { class: 'form-grid' },
@@ -636,7 +646,8 @@ const AdminApp = (() => {
           el('div', { class: 'form-help', text: 'Informe um link http com porta 80 (ex.: http://servidor.com:80/lista.m3u). Enderecos internos (localhost, 10.x, 192.168.x) sao bloqueados por seguranca.' })),
         el('div', { class: 'field' }, el('label', { text: 'Prioridade' }), priority, el('div', { class: 'form-help', text: 'Menor numero = fonte preferida em caso de duplicidade.' })),
         el('div', { class: 'field' }, el('label', { text: 'Atualizacao automatica' }), interval),
-        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Servidor ativo')),
+        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Servidor ativo'),
+          !canActivate ? el('div', { class: 'form-help', text: 'Limite de 5 servidores ativos atingido. Sera cadastrado como standby; ative-o desativando outro servidor.' }) : null),
       ),
     );
     if (!isNew) {
