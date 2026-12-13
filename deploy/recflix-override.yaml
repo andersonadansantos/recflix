@@ -1,0 +1,36 @@
+{
+  "http": {
+    "routers": {
+      "recflix-app-https": {
+        "rule": "Host(`recflix.com.br`) && PathPrefix(`/`)",
+        "service": "recflix-app",
+        "entryPoints": ["https"],
+        "priority": 10000,
+        "tls": {
+          "certResolver": "letsencrypt",
+          "domains": [{ "main": "recflix.com.br" }]
+        }
+      },
+      "recflix-app-http": {
+        "rule": "Host(`recflix.com.br`) && PathPrefix(`/`)",
+        "service": "recflix-app",
+        "entryPoints": ["http"],
+        "priority": 10000,
+        "middlewares": ["recflix-redirect-https"]
+      }
+    },
+    "services": {
+      "recflix-app": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [{ "url": "http://sites_recflix_com_br:80" }]
+        }
+      }
+    },
+    "middlewares": {
+      "recflix-redirect-https": {
+        "redirectScheme": { "scheme": "https", "permanent": true }
+      }
+    }
+  }
+}

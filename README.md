@@ -131,3 +131,12 @@ Os testes criam dados temporários e os removem ao final.
 - A sincronização não sobrescreve campos editados manualmente (`manual_locked`) nem apaga favoritos/histórico.
 - Ao excluir uma lista, os conteúdos já importados são mantidos.
 - A classificação automática usa `group-title`, nome, `tvg-id` e URL; o administrador pode corrigir categoria, gênero, capa, sinopse e classificação.
+
+## 10. Produção (VPS / Easypanel)
+
+O deploy de produção usa Easypanel + Docker Swarm e variáveis `RECFLIX_DB_*`
+injetadas no serviço (o `.env` não é embutido na imagem). Para evitar que uma
+reconciliação do Easypanel derrube o site com erro de conexão, o diretório
+[`deploy/`](deploy/README.md) contém um override de roteamento do Traefik e um
+guarda de disponibilidade executado por cron no servidor. Nenhum segredo é
+versionado: as credenciais ficam em `/etc/recflix/recflix.env` (root, 600).
