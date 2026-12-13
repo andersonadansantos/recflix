@@ -2,6 +2,28 @@
 const Player = (() => {
   const root = document.getElementById('player-root');
   let st = null;
+  const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+  const CAST_SRC = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+
+  /** Baixa um script externo uma unica vez, so quando ele e realmente usado. */
+  function loadScriptOnce(id, src) {
+    return new Promise((resolve) => {
+      const existing = document.getElementById(id);
+      if (existing) {
+        existing.addEventListener('load', () => resolve(true), { once: true });
+        existing.addEventListener('error', () => resolve(false), { once: true });
+        if (existing.dataset.done === '1') resolve(true);
+        return;
+      }
+      const script = document.createElement('script');
+      script.id = id;
+      script.src = src;
+      script.async = true;
+      script.addEventListener('load', () => { script.dataset.done = '1'; resolve(true); }, { once: true });
+      script.addEventListener('error', () => resolve(false), { once: true });
+      document.head.appendChild(script);
+    });
+  }
 
   function open(contentId, episodeId = null, opts = {}) {
     close(true);
@@ -14,7 +36,14 @@ const Player = (() => {
     root.appendChild(loading);
 
     API.get('play', { content_id: contentId, episode_id: episodeId || '' })
-      .then((data) => {
+      .then(async (data) => {
+        // hls.js pesa centenas de KB: baixa so quando o video precisa dele.
+        const probe = document.createElement('video');
+        const nativeHls = !!probe.canPlayType('application/vnd.apple.mpegurl');
+        const isHls = /\.m3u8($|\?)/i.test(data.url || '');
+        if (isHls && !nativeHls && !window.Hls) {
+          await loadScriptOnce('hls-js', HLS_SRC);
+        }
         loading.remove();
         build(data, opts);
       })
@@ -466,6 +495,9 @@ const Player = (() => {
     if (castInsecureOrigin()) {
       castHelp('insecure');
       return;
+    }
+    if (!castReady()) {
+      await loadScriptOnce('cast-sender', CAST_SRC);
     }
     if (!(await waitCastReady(4000))) {
       castHelp('missing');

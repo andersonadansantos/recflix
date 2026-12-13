@@ -58,6 +58,7 @@ const App = (() => {
     turnstileRequired: true,
     googleClientId: '',
     googleLogin: false,
+    ads: null,
   };
   const app = document.getElementById('app');
   const bootScreen = document.getElementById('boot');
@@ -114,6 +115,7 @@ const App = (() => {
       const params = new URLSearchParams(location.search);
       if (params.get('reset')) State.resetToken = params.get('reset');
       await refreshSession();
+      await loadAds();
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
@@ -124,6 +126,59 @@ const App = (() => {
         el('p', { style: 'color:#b3b3b3;max-width:420px;text-align:center;line-height:1.6', text: 'Nao foi possivel conectar ao servidor. Verifique se o banco de dados esta ativo e recarregue a pagina.' }),
         el('button', { class: 'btn btn-primary', text: 'Tentar novamente', onclick: () => location.reload() }));
     }
+  }
+
+  /* ================= Anuncios (Google AdSense) ================= */
+  async function loadAds() {
+    try {
+      const cfg = await API.get('ads/config');
+      State.ads = cfg && cfg.enabled ? cfg : null;
+    } catch (e) {
+      State.ads = null;
+    }
+    if (!State.ads) return;
+    if (State.ads.client_id && !document.getElementById('adsbygoogle-js')) {
+      const s = document.createElement('script');
+      s.id = 'adsbygoogle-js';
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(State.ads.client_id);
+      document.head.appendChild(s);
+    }
+    if (State.ads.auto_code) injectAdMarkup(null, State.ads.auto_code);
+  }
+
+  /** Insere o HTML do bloco de anuncio e executa os scripts do codigo colado no painel. */
+  function injectAdMarkup(holder, code) {
+    if (!code) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = code;
+    const scripts = Array.from(tmp.querySelectorAll('script'));
+    scripts.forEach((s) => s.remove());
+    if (holder) holder.innerHTML = tmp.innerHTML;
+    const alreadyPushes = scripts.some((s) => /adsbygoogle/i.test(s.text || ''));
+    scripts.forEach((old) => {
+      const s = document.createElement('script');
+      Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
+      s.text = old.text || '';
+      document.body.appendChild(s);
+    });
+    if (holder && !alreadyPushes) {
+      holder.querySelectorAll('ins.adsbygoogle').forEach(() => {
+        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* ignorado */ }
+      });
+    }
+  }
+
+  /** Bloco de anuncio pronto para a pagina. Retorna null quando nao configurado. */
+  function adUnit(code, kind) {
+    if (!State.ads || !State.ads.enabled || !code || State.tvMode) return null;
+    const wrap = el('div', { class: 'ad-slot' + (kind === 'in-article' ? ' ad-slot-article' : ''), 'aria-label': 'Publicidade' });
+    wrap.appendChild(el('span', { class: 'ad-slot-label', text: 'PUBLICIDADE' }));
+    const body = el('div', { class: 'ad-slot-body' });
+    wrap.appendChild(body);
+    requestAnimationFrame(() => { if (wrap.isConnected) injectAdMarkup(body, code); });
+    return wrap;
   }
 
   function route() {
@@ -181,7 +236,20 @@ const App = (() => {
 
   const TURNSTILE_FALLBACK_SITE_KEY = '0x4AAAAAAGrN45WED5EHQxEK';
   function turnstileSiteKey() { return State.turnstileSiteKey || TURNSTILE_FALLBACK_SITE_KEY; }
+
+  /** O captcha so e baixado quando uma tela de login/cadastro abre. */
+  function loadTurnstile() {
+    if (window.turnstile || document.getElementById('turnstile-api')) return;
+    const script = document.createElement('script');
+    script.id = 'turnstile-api';
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+  }
+
   function createTurnstileWidget() {
+    loadTurnstile();
     const wrap = el('div', { class: 'turnstile-wrap', style: 'margin:12px 0;display:flex;justify-content:center;min-height:65px' });
     const render = () => {
       if (!window.turnstile || !wrap.isConnected) return false;
@@ -1125,7 +1193,13 @@ const App = (() => {
     renderSlide();
     restartHeroTimer();
 
-    data.rows.forEach((row) => rowsSlot.appendChild(createRow(row)));
+    data.rows.forEach((row, i) => {
+      rowsSlot.appendChild(createRow(row));
+      if (i === 1) {
+        const ad = adUnit(State.ads && State.ads.banner_code);
+        if (ad) rowsSlot.appendChild(ad);
+      }
+    });
     rowsSlot.appendChild(seoHomeBlock());
   }
 
@@ -1444,6 +1518,8 @@ const App = (() => {
     info.append(poster, text);
     hero.appendChild(info);
     page.appendChild(hero);
+    const inArticle = adUnit(State.ads && State.ads.in_article_code, 'in-article');
+    if (inArticle) page.appendChild(inArticle);
 
     const body = el('div', { class: 'detail-body' });
     if (tmdb) {

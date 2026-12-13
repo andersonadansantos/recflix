@@ -63,7 +63,9 @@ if ($method === 'GET' && in_array($action, $cacheable, true)) {
     register_shutdown_function(static function () use ($cacheKey) {
         $out = ob_get_clean();
         if (is_string($out) && $out !== '' && http_response_code() === 200) {
-            Cache::set($cacheKey, $out, 45);
+            // A home e a resposta mais pedida e a mais cara: fica por 5 minutos.
+            // Importacoes e escritas invalidam o cache na hora.
+            Cache::set($cacheKey, $out, $action === 'home' ? 300 : 90);
             header('X-Cache: MISS');
         }
         echo $out;

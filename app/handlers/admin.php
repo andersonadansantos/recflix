@@ -937,7 +937,7 @@ function handle_admin(string $action, string $method): void
         adm_superonly($user);
         $allowed = [
             'site_name', 'kids_max_age', 'auto_sync_enabled', 'default_interval_hours',
-            'ads_enabled', 'adsterra_banner_code', 'adsterra_popunder_code', 'adsterra_native_code', 'adsterra_social_bar_code', 'adsterra_direct_link',
+            'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id',
         ];
@@ -962,14 +962,12 @@ function handle_admin(string $action, string $method): void
                         }
                     }
                 }
-                if ($key === 'adsterra_direct_link' && $value !== '' && !preg_match('~^https?://~i', $value)) {
-                    Http::fail('O link direto do Adsterra deve ser http(s).', 422, 'validation');
+                if ($key === 'adsense_client_id' && $value !== '' && !preg_match('/^ca-pub-\d{10,20}$/i', $value)) {
+                    Http::fail('O ID do AdSense deve ter o formato ca-pub-0000000000000000.', 422, 'validation');
                 }
                 $maxLen = 255;
                 if (str_ends_with($key, '_code')) {
                     $maxLen = 65535;
-                } elseif ($key === 'adsterra_direct_link') {
-                    $maxLen = 2048;
                 }
                 Db::q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, mb_substr($value, 0, $maxLen)]);
             }

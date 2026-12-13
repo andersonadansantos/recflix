@@ -1977,13 +1977,12 @@ const AdminApp = (() => {
     const data = await API.get('admin/settings');
     const s = data.settings || {};
     clear(main);
-    main.appendChild(header('Anuncios', 'Monetizacao do plano gratuito com Adsterra e anuncio em video.'));
+    main.appendChild(header('Anuncios', 'Google AdSense no site e anuncio em video antes da reproducao.'));
     const adsEnabled = el('input', { type: 'checkbox', checked: s.ads_enabled === '1' });
-    const bannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_banner_code || '', placeholder: 'Cole aqui o codigo do banner Adsterra' });
-    const popunderCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_popunder_code || '', placeholder: 'Cole aqui o codigo do popunder Adsterra' });
-    const nativeCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_native_code || '', placeholder: 'Cole aqui o codigo do native banner Adsterra' });
-    const socialBarCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_social_bar_code || '', placeholder: 'Cole aqui o codigo do social bar Adsterra' });
-    const directLink = el('input', { class: 'input', value: s.adsterra_direct_link || '', placeholder: 'https://... (smartlink/direct link)' });
+    const clientId = el('input', { class: 'input', value: s.adsense_client_id || '', placeholder: 'ca-pub-0000000000000000' });
+    const autoCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_auto_code || '', placeholder: 'Cole aqui o codigo do Auto ads do AdSense' });
+    const bannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_banner_code || '', placeholder: 'Cole aqui o codigo do bloco de anuncio (banner)' });
+    const inArticleCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_in_article_code || '', placeholder: 'Cole aqui o codigo do bloco in-article' });
     const videoUrl = el('input', { class: 'input', value: s.ad_video_url || '', placeholder: 'https://.../anuncio.mp4' });
     const imageUrl = el('input', { class: 'input', value: s.ad_image_url || '', placeholder: 'https://.../banner.jpg' });
     const clickUrl = el('input', { class: 'input', value: s.ad_click_url || '', placeholder: 'https://.../campanha' });
@@ -1994,11 +1993,10 @@ const AdminApp = (() => {
       try {
         const res = await API.post('admin/settings', {
           ads_enabled: adsEnabled.checked,
-          adsterra_banner_code: bannerCode.value.trim(),
-          adsterra_popunder_code: popunderCode.value.trim(),
-          adsterra_native_code: nativeCode.value.trim(),
-          adsterra_social_bar_code: socialBarCode.value.trim(),
-          adsterra_direct_link: directLink.value.trim(),
+          adsense_client_id: clientId.value.trim(),
+          adsense_auto_code: autoCode.value.trim(),
+          adsense_banner_code: bannerCode.value.trim(),
+          adsense_in_article_code: inArticleCode.value.trim(),
           ad_video_url: videoUrl.value.trim(),
           ad_image_url: imageUrl.value.trim(),
           ad_click_url: clickUrl.value.trim(),
@@ -2018,14 +2016,14 @@ const AdminApp = (() => {
         el('div', { class: 'field' }, el('label', { text: 'Liberar botao pular apos (segundos)' }), skip),
       ),
       el('div', { class: 'divider' }),
-      el('h2', { text: 'Adsterra' }),
-      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Cole os codigos gerados no painel do Adsterra. O anuncio em video acima vale para o navegador.' }),
+      el('h2', { text: 'Google AdSense' }),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Cole os dados gerados no painel do AdSense. O banner aparece na pagina inicial e o in-article aparece na pagina do titulo. O Auto ads vale para todo o site.' }),
       el('div', { class: 'form-grid' },
-        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner' }), bannerCode),
-        el('div', { class: 'field full' }, el('label', { text: 'Codigo do popunder' }), popunderCode),
-        el('div', { class: 'field full' }, el('label', { text: 'Codigo do native banner' }), nativeCode),
-        el('div', { class: 'field full' }, el('label', { text: 'Codigo do social bar' }), socialBarCode),
-        el('div', { class: 'field full' }, el('label', { text: 'Link direto (smartlink)' }), directLink),
+        el('div', { class: 'field full' }, el('label', { text: 'ID do publisher' }), clientId,
+          el('div', { class: 'form-help', text: 'Formato ca-pub-0000000000000000.' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do Auto ads' }), autoCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do bloco de anuncio (banner)' }), bannerCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do bloco in-article' }), inArticleCode),
       ),
       el('div', { style: 'margin-top:16px' }, saveBtn),
     ));

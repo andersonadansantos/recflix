@@ -118,11 +118,10 @@ echo "Planos iniciais OK.\n";
 
 $settings = [
     'ads_enabled' => '1',
-    'adsterra_banner_code' => '',
-    'adsterra_popunder_code' => '',
-    'adsterra_native_code' => '',
-    'adsterra_social_bar_code' => '',
-    'adsterra_direct_link' => '',
+    'adsense_client_id' => '',
+    'adsense_auto_code' => '',
+    'adsense_banner_code' => '',
+    'adsense_in_article_code' => '',
     'ad_video_url' => '',
     'ad_image_url' => '',
     'ad_click_url' => '',

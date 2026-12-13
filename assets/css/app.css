@@ -882,6 +882,10 @@ button { cursor: pointer; }
 .ad-overlay { position: absolute; inset: 0; background: #000; z-index: 8; display: grid; place-items: center; }
 .ad-box { width: min(860px, 92%); display: flex; flex-direction: column; gap: 14px; }
 .ad-media { width: 100%; max-height: 70vh; object-fit: contain; background: #000; border-radius: 8px; }
+.ad-slot { margin: 10px 4vw 30px; padding: 10px 12px 12px; background: #101010; border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.ad-slot-label { font-size: 9px; letter-spacing: .18em; font-weight: 800; color: #8c8c8c; }
+.ad-slot-body { min-height: 90px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+.ad-slot-article { margin: 0 4vw 28px; }
 .ad-foot { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .ad-badge { font-size: 10px; letter-spacing: .16em; font-weight: 800; background: rgba(255, 255, 255, .14); border-radius: 3px; padding: 3px 8px; }
 .ad-link { color: #fff; font-size: 13px; text-decoration: underline; margin-left: auto; }

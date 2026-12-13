@@ -1,5 +1,20 @@
 <?php
 
+/**
+ * Ajusta o tamanho da imagem do TMDB. Imagens menores chegam mais rapido
+ * sem perda visivel nos cards.
+ */
+function cat_img(?string $url, string $size): ?string
+{
+    if ($url === null || $url === '') {
+        return $url;
+    }
+    if (preg_match('~^(https?://image\.tmdb\.org/t/p/)[^/]+(/.*)$~', $url, $m)) {
+        return $m[1] . $size . $m[2];
+    }
+    return $url;
+}
+
 /** Campos publicos de um card. */
 function cat_row(array $r): array
 {
@@ -7,7 +22,7 @@ function cat_row(array $r): array
         'id' => (int) $r['id'],
         'type' => $r['type'],
         'name' => $r['name'],
-        'poster' => $r['poster'],
+        'poster' => cat_img($r['poster'], 'w342'),
         'year' => $r['year'] !== null ? (int) $r['year'] : null,
         'genre' => $r['genre'],
         'age_rating' => $r['age_rating'],
@@ -26,6 +41,25 @@ function cat_row(array $r): array
         'views_count' => (int) ($r['views_count'] ?? 0),
         'rank' => isset($r['rank']) ? (int) $r['rank'] : null,
     ];
+}
+
+/**
+ * Memoriza resultados caros por alguns minutos. O catalogo mudou (Cache::flush)
+ * invalida automaticamente, porque a versao entra na chave.
+ */
+function cat_memo(string $name, int $ttl, callable $fn): array
+{
+    $key = Cache::key('memo_' . $name, [], 0);
+    $raw = Cache::get($key);
+    if ($raw !== null) {
+        $data = json_decode($raw, true);
+        if (is_array($data)) {
+            return $data;
+        }
+    }
+    $data = $fn();
+    Cache::set($key, json_encode($data), $ttl);
+    return $data;
 }
 
 /** Valor de configuracao (tabela settings). */
@@ -165,6 +199,12 @@ function cat_categories(string $type): array
  */
 function cat_launchIds(string $type, int $days = 90): array
 {
+    // Varredura pesada: fica em cache por 6 horas (importacao invalida o cache).
+    return cat_memo('launch_' . $type . '_' . $days, 21600, static fn (): array => cat_launchIdsCompute($type, $days));
+}
+
+function cat_launchIdsCompute(string $type, int $days = 90): array
+{
     $mediaType = $type === 'series' ? 'tv' : 'movie';
 
     // Indicador M3U: grupo marcado como lancamento. Para series o grupo fica em
@@ -218,6 +258,12 @@ function cat_launchIds(string $type, int $days = 90): array
  * Retorna ids ordenados da atualizacao mais recente para a mais antiga.
  */
 function cat_newSeasonSeriesIds(): array
+{
+    // Le o JSON de todas as series: guardado por 6 horas (importacao invalida o cache).
+    return cat_memo('new_seasons', 21600, static fn (): array => cat_newSeasonSeriesIdsCompute());
+}
+
+function cat_newSeasonSeriesIdsCompute(): array
 {
     $launch = array_flip(cat_launchIds('series'));
     $rows = Db::all(
@@ -283,6 +329,19 @@ function cat_newSeasonSeriesIds(): array
 function handle_catalog(string $action, string $method): void
 {
     $body = $method === 'POST' ? Http::body() : [];
+
+    // Configuracao publica de anuncios (Google AdSense) usada pelo site.
+    if ($action === 'ads/config') {
+        $on = cat_setting('ads_enabled', '1') === '1';
+        Http::ok([
+            'enabled' => $on,
+            'client_id' => $on ? cat_setting('adsense_client_id') : '',
+            'auto_code' => $on ? cat_setting('adsense_auto_code') : '',
+            'banner_code' => $on ? cat_setting('adsense_banner_code') : '',
+            'in_article_code' => $on ? cat_setting('adsense_in_article_code') : '',
+        ]);
+        return;
+    }
 
     if ($action === 'home') {
         $profile = Auth::profile();
@@ -633,11 +692,10 @@ function handle_catalog(string $action, string $method): void
                     'image_url' => $image,
                     'click_url' => cat_setting('ad_click_url'),
                     'skip_after' => max(0, (int) cat_setting('ad_skip_seconds', '5')),
-                    'adsterra_banner_code' => cat_setting('adsterra_banner_code'),
-                    'adsterra_popunder_code' => cat_setting('adsterra_popunder_code'),
-                    'adsterra_native_code' => cat_setting('adsterra_native_code'),
-                    'adsterra_social_bar_code' => cat_setting('adsterra_social_bar_code'),
-                    'adsterra_direct_link' => cat_setting('adsterra_direct_link'),
+                    'adsense_client_id' => cat_setting('adsense_client_id'),
+                    'adsense_auto_code' => cat_setting('adsense_auto_code'),
+                    'adsense_banner_code' => cat_setting('adsense_banner_code'),
+                    'adsense_in_article_code' => cat_setting('adsense_in_article_code'),
                 ];
             }
         }
