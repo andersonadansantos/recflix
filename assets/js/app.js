@@ -190,6 +190,8 @@ const App = (() => {
           sitekey: turnstileSiteKey(),
           size: 'flexible',
           theme: 'auto',
+          appearance: 'always',
+          language: 'pt-br',
           callback: (token) => { wrap.dataset.token = token || ''; },
           'expired-callback': () => { delete wrap.dataset.token; },
           'error-callback': () => { delete wrap.dataset.token; },
@@ -235,7 +237,7 @@ const App = (() => {
 
   const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
-  function googleAuthBlock(error) {
+  function googleAuthBlock(error, onSuccess) {
     const wrap = el('div', { class: 'google-auth' });
     const slot = el('div', { class: 'google-slot' });
     wrap.appendChild(slot);
@@ -266,10 +268,36 @@ const App = (() => {
         await refreshSession();
         State.resetToken = null;
         if (res && res.created) toast('Conta criada com o Google.');
+        if (typeof onSuccess === 'function') { onSuccess(res || {}); return; }
         if (State.profile) go('/home'); else renderProfiles();
       } catch (err) {
         fail(err.message);
       }
+    };
+    const promptButton = () => el('button', {
+      class: 'google-btn',
+      type: 'button',
+      'aria-label': 'Entrar com Google',
+      onclick: () => {
+        const g = window.google && window.google.accounts && window.google.accounts.id;
+        if (!g) {
+          fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
+          return;
+        }
+        try {
+          g.prompt();
+        } catch (e) {
+          fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
+        }
+      },
+    },
+      el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
+      el('span', { class: 'google-btn-label', text: 'Entrar com Google' }));
+    // Alguns navegadores bloqueiam o iframe oficial do Google (origem nao autorizada,
+    // cookies de terceiros). Nesse caso mostramos um botao proprio que abre o One Tap.
+    const ensureVisible = () => {
+      if (!slot.isConnected || slot.childElementCount > 0) return;
+      slot.appendChild(promptButton());
     };
     loadGoogleScript().then((ok) => {
       if (!ok || !slot.isConnected) {
@@ -288,12 +316,13 @@ const App = (() => {
           theme: 'outline',
           size: 'large',
           text: 'continue_with',
-          shape: 'rectangular',
+          shape: 'pill',
           logo_alignment: 'left',
-          width: Math.min(400, Math.max(220, Math.round(slot.clientWidth || 320))),
+          width: Math.min(300, Math.max(210, Math.round(slot.clientWidth || 300))),
         });
+        setTimeout(ensureVisible, 1800);
       } catch (e) {
-        slot.appendChild(plainButton('Nao foi possivel iniciar o login do Google. Tente novamente.'));
+        slot.appendChild(promptButton());
       }
     });
     return wrap;
@@ -679,7 +708,7 @@ const App = (() => {
     const confirmField = el('div', { class: 'field hidden' }, el('label', { text: 'Confirmar senha' }), confirm);
     const privacyCheck = el('input', { type: 'checkbox' });
     const privacyField = el('div', { class: 'field hidden' }, el('label', { style: 'display:flex;align-items:flex-start;gap:10px;font-size:13px' }, privacyCheck, el('span', {}, 'Li e estou ciente da ', el('a', { href: 'politica-de-privacidade', target: '_blank', rel: 'noopener', text: 'Politica de Privacidade' }), '.')));
-    const turnstileWrap = State.turnstileRequired ? createTurnstileWidget() : null;
+    const turnstileWrap = createTurnstileWidget();
     const submit = el('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit', text: 'Entrar' });
     const form = el('form', { novalidate: '' }, error, field('E-mail', email), field('Senha', password), nameField, confirmField, privacyField, turnstileWrap, submit);
 
@@ -750,9 +779,25 @@ const App = (() => {
       }
     });
 
+    const googleBlock = googleAuthBlock(error, () => {
+      dlg.close();
+      State.resetToken = null;
+      if (!State.profile) {
+        State.pendingAction = typeof afterAuth === 'function' ? afterAuth : null;
+        toast('Conta pronta. Escolha um perfil para assistir.');
+        if (location.hash === '#/profiles') route(); else go('/profiles');
+      } else if (typeof afterAuth === 'function') {
+        afterAuth();
+      } else {
+        toast('Bem-vindo!');
+        route();
+      }
+    });
     const body = el('div', {},
       el('p', { class: 'gate-lead', text: 'Para assistir, entre na sua conta ou crie um cadastro gratis.' }),
       tabs,
+      googleBlock,
+      authDivider(),
       form,
       el('div', { class: 'gate-note', text: 'O plano gratuito exibe um anuncio antes do conteudo. Assinantes assistem sem anuncios.' }),
     );
@@ -871,6 +916,7 @@ const App = (() => {
     { id: 'movies', label: 'Filmes', href: '#/movies' },
     { id: 'series', label: 'Series', href: '#/series' },
     { id: 'live', label: 'Ao vivo', href: '#/live' },
+    { id: 'tv', label: 'TV', href: 'tv.php' },
     { id: 'mylist', label: 'Minha lista', href: '#/mylist' },
     { id: 'plans', label: 'Planos', href: '#/plans' },
   ];
@@ -922,6 +968,7 @@ const App = (() => {
         el('a', { href: '#/account', role: 'menuitem' }, el('span', { html: ICONS.settings }), 'Minha conta'),
         el('button', { type: 'button', role: 'menuitem', onclick: () => { closeProfileMenu(); setTvMode(!State.tvMode); } }, el('span', { html: ICONS.tv }), State.tvMode ? 'Desativar modo TV' : 'Ativar modo TV'),
         el('a', { href: '#/plans', role: 'menuitem' }, el('span', { html: ICONS.star }), 'Planos e assinatura'),
+        el('button', { type: 'button', role: 'menuitem', onclick: () => { closeProfileMenu(); openReportErrorModal(); } }, el('span', { html: ICONS.alert }), 'Reportar erro'),
         State.user.role !== 'user'
           ? el('a', { href: 'admin', role: 'menuitem' }, el('span', { html: ICONS.list }), 'Painel administrativo')
           : null,
@@ -955,6 +1002,7 @@ const App = (() => {
       { id: 'movies', label: 'Filmes', href: '#/movies', icon: ICONS.film },
       { id: 'series', label: 'Series', href: '#/series', icon: ICONS.series },
       { id: 'live', label: 'Ao vivo', href: '#/live', icon: ICONS.tv },
+      { id: 'tv', label: 'TV', href: 'tv.php', icon: ICONS.cast },
       { id: 'mylist', label: 'Minha lista', href: '#/mylist', icon: ICONS.list },
     ];
     items.forEach((i) => nav.appendChild(el('a', { href: i.href, class: active === i.id ? 'active' : '' }, el('span', { html: i.icon }), el('span', { text: i.label }))));
@@ -1118,12 +1166,13 @@ const App = (() => {
   }
 
   /* ================= Catalogo ================= */
-  const TYPE_LABEL = { movie: 'Filmes', series: 'Series', live: 'Canais ao vivo' };
+  const TYPE_LABEL = { movie: 'Filmes', series: 'Series', anime: 'Animes', dorama: 'Doramas', live: 'Canais ao vivo' };
 
-  async function renderBrowse(type) {
+  async function renderBrowse(type, kind = null) {
+    const labelType = kind ? kind : type;
     const page = el('main', { class: 'page', id: 'main' });
     const top = el('div', { class: 'page-top' },
-      el('h1', { text: TYPE_LABEL[type] }),
+      el('h1', { text: TYPE_LABEL[labelType] }),
       el('p', { text: type === 'live' ? 'Canais de televisao ao vivo do seu catalogo.' : 'Explore todo o catalogo disponivel.' }),
     );
     const filterBar = el('div', { class: 'filter-bar' });
@@ -1140,7 +1189,8 @@ const App = (() => {
       if (!append) gridSlot.replaceChildren(skeletonGrid(12));
       moreSlot.replaceChildren();
       try {
-        const res = await API.get(type === 'series' ? 'series' : type === 'movie' ? 'movies' : 'live', {
+        const endpoint = kind === 'anime' ? 'animes' : kind === 'dorama' ? 'doramas' : (type === 'series' ? 'series' : type === 'movie' ? 'movies' : 'live');
+        const res = await API.get(endpoint, {
           page: state.page,
           category: state.category,
           sort: state.sort,
@@ -1724,6 +1774,57 @@ const App = (() => {
       el('button', { class: 'btn btn-ghost', type: 'button', text: 'Cancelar', onclick: () => dlg.close() }),
       confirmBtn,
     );
+  }
+
+  /* ================= Acoes de conteudo ================= */
+  function openReportErrorModal() {
+    const title = el('input', { class: 'input', type: 'text', placeholder: 'Ex.: Filme não está reproduzindo', maxlength: '200', autocomplete: 'off', required: 'required' });
+    const description = el('textarea', {
+      class: 'textarea',
+      rows: '5',
+      maxlength: '5000',
+      placeholder: 'Descreva o problema encontrado para que nossa equipe possa analisá-lo.',
+      required: 'required',
+    });
+    const error = el('div', { class: 'form-error', role: 'alert' });
+    const body = el('div', {},
+      el('div', { class: 'field' }, el('label', { text: 'Título do erro' }), title),
+      el('div', { class: 'field' }, el('label', { text: 'Descrição do erro' }), description),
+      error,
+    );
+    modal({
+      title: 'Reportar um erro',
+      body,
+      actions: [
+        { label: 'Cancelar', variant: 'btn-ghost' },
+        {
+          label: 'Enviar relatório',
+          variant: 'btn-primary',
+          onClick: async (e) => {
+            error.classList.remove('show');
+            const t = title.value.trim();
+            const d = description.value.trim();
+            if (!t || !d) {
+              error.textContent = 'Preencha o título e a descrição do erro.';
+              error.classList.add('show');
+              (!t ? title : description).focus();
+              return false;
+            }
+            const button = e.currentTarget;
+            loadingButton(button, true, 'Enviando...');
+            try {
+              await API.post('reports/create', { title: t, description: d });
+              toast('Seu erro foi reportado com sucesso. Nossa equipe irá analisar o ocorrido.');
+            } catch (err) {
+              error.textContent = err.message || 'Não foi possível enviar o relatório. Tente novamente.';
+              error.classList.add('show');
+              loadingButton(button, false);
+              return false;
+            }
+          },
+        },
+      ],
+    });
   }
 
   /* ================= Acoes de conteudo ================= */

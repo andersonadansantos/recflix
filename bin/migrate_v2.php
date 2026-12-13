@@ -118,10 +118,11 @@ echo "Planos iniciais OK.\n";
 
 $settings = [
     'ads_enabled' => '1',
-    'admob_app_id' => '',
-    'admob_client_id' => '',
-    'admob_banner_id' => '',
-    'admob_interstitial_id' => '',
+    'adsterra_banner_code' => '',
+    'adsterra_popunder_code' => '',
+    'adsterra_native_code' => '',
+    'adsterra_social_bar_code' => '',
+    'adsterra_direct_link' => '',
     'ad_video_url' => '',
     'ad_image_url' => '',
     'ad_click_url' => '',

@@ -58,7 +58,10 @@ class Importer
         Db::update('sync_runs', [
             'status' => 'running',
             'started_at' => date('Y-m-d H:i:s'),
+            'heartbeat_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [$runId]);
+
+        $this->heartbeat();
 
         $list = Db::one('SELECT * FROM m3u_lists WHERE id = ?', [$this->listId]);
         if (!$list) {
@@ -82,6 +85,7 @@ class Importer
             Db::pdo()->beginTransaction();
             $i = 0;
             $found = 0;
+            $lastCommit = microtime(true);
             foreach ($entries as $entry) {
                 $found++;
                 try {
@@ -92,9 +96,15 @@ class Importer
                         $this->errors[] = mb_substr($entry['name'] . ': ' . $e->getMessage(), 0, 300);
                     }
                 }
-                if (++$i % 300 === 0) {
+                // Commits curtos (por volume ou por tempo): a transacao nao pode
+                // ficar aberta durante checagens externas de URL, senao bloqueia
+                // as leituras da API e o watchdog de sincronizacao.
+                if (++$i % 100 === 0 || microtime(true) - $lastCommit >= 5) {
                     Db::pdo()->commit();
+                    // Heartbeat fora da transacao para nao manter lock em sync_runs.
+                    $this->heartbeat();
                     Db::pdo()->beginTransaction();
+                    $lastCommit = microtime(true);
                 }
             }
             $this->stats['found'] = $found;
@@ -158,6 +168,16 @@ class Importer
         }
 
         return ['run_id' => $runId, 'stats' => $this->stats, 'message' => $message];
+    }
+
+    /** Atualiza o sinal de vida da execucao (usado pelo watchdog de runs orfas). */
+    private function heartbeat(): void
+    {
+        try {
+            Db::update('sync_runs', ['heartbeat_at' => date('Y-m-d H:i:s')], 'id = ?', [$this->runId]);
+        } catch (Throwable $e) {
+            // Coluna ainda nao migrada: o watchdog usa started_at como fallback.
+        }
     }
 
     private function finishError(string $message): void
@@ -509,6 +529,7 @@ class Importer
             'porn', 'porno', 'pornograf', 'xxx', 'adult', 'sexo', 'erot', 'nude',
             'nsfw', 'xvideos', 'pornhub', 'xhamster', 'redtube', 'onlyfans',
             'hentai', 'fetiche', 'camgirl', 'webcam', '18 plus', 'maiores de 18',
+            'sensual', 'putaria', 'conteudo adulto', 'sexo explicito',
         ];
         foreach ($terms as $term) {
             if (str_contains($hay, $term)) {

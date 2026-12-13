@@ -17,6 +17,7 @@ function cat_row(array $r): array
         'rating' => isset($r['vote_average']) && $r['vote_average'] !== null && $r['vote_average'] !== ''
             ? round((float) $r['vote_average'], 1) : null,
         'platform' => isset($r['platform']) && $r['platform'] !== null && $r['platform'] !== '' ? (string) $r['platform'] : null,
+        'kind' => isset($r['content_kind']) && $r['content_kind'] !== null && $r['content_kind'] !== '' ? (string) $r['content_kind'] : null,
         'release_date' => isset($r['release_date']) && $r['release_date'] !== null && $r['release_date'] !== '' ? (string) $r['release_date'] : null,
         'progress' => isset($r['duration']) && (int) $r['duration'] > 0
             ? min(100, (int) round(((int) $r['position'] / (int) $r['duration']) * 100)) : null,
@@ -78,6 +79,10 @@ function cat_query(array $opts, ?array $profile): array
     if (!empty($opts['type'])) {
         $where[] = 'c.type = ?';
         $params[] = $opts['type'];
+    }
+    if (!empty($opts['kind'])) {
+        $where[] = 'c.content_kind = ?';
+        $params[] = $opts['kind'];
     }
     if (!empty($opts['q'])) {
         $where[] = '(c.name LIKE ? OR c.normalized LIKE ? OR c.genre LIKE ?)';
@@ -381,6 +386,8 @@ function handle_catalog(string $action, string $method): void
 
         $add('continue', 'Continuar assistindo', $cards($continue), 'continue');
         $add('mylist', 'Minha lista', $cards($mylist), 'mylist');
+        // "Adicionados recentemente" fica acima do Top 10 series.
+        $add('recent-movies', 'Adicionados recentemente', $recentMovies);
 
         // Top 10 series fica acima de "Filmes em destaque".
         $topSeriesRow = null;
@@ -401,7 +408,6 @@ function handle_catalog(string $action, string $method): void
         $add('new-releases-series', 'Séries em lançamento', $launchSeries);
         $add('new-seasons-series', 'Novas temporadas e episódios', $newSeasonSeries);
         $add('popular-movies', 'Filmes em destaque', $popularMovies);
-        $add('recent-movies', 'Adicionados recentemente', $recentMovies);
         $add('recent-series', 'Séries adicionadas recentemente', $recentSeries);
         $add('popular-series', 'Séries populares', $popularSeries);
 
@@ -516,7 +522,7 @@ function handle_catalog(string $action, string $method): void
     if ($action === 'item') {
         $profile = Auth::profile();
         $id = (int) ($_GET['id'] ?? 0);
-        $content = Db::one("SELECT * FROM contents WHERE id = ? AND status='active'", [$id]);
+        $content = Db::one("SELECT * FROM contents WHERE id = ? AND status='active' AND is_adult = 0", [$id]);
         if (!$content) {
             Http::fail('Conteudo nao encontrado.', 404, 'not_found');
         }
@@ -565,7 +571,7 @@ function handle_catalog(string $action, string $method): void
         $profile = Auth::requireProfile();
         $contentId = (int) ($_GET['content_id'] ?? 0);
         $episodeId = (int) ($_GET['episode_id'] ?? 0);
-        $content = Db::one("SELECT * FROM contents WHERE id = ? AND status='active'", [$contentId]);
+        $content = Db::one("SELECT * FROM contents WHERE id = ? AND status='active' AND is_adult = 0", [$contentId]);
         if (!$content) {
             Http::fail('Conteudo indisponivel.', 404, 'not_found');
         }
@@ -627,9 +633,11 @@ function handle_catalog(string $action, string $method): void
                     'image_url' => $image,
                     'click_url' => cat_setting('ad_click_url'),
                     'skip_after' => max(0, (int) cat_setting('ad_skip_seconds', '5')),
-                    'admob_app_id' => cat_setting('admob_app_id'),
-                    'admob_banner_id' => cat_setting('admob_banner_id'),
-                    'admob_interstitial_id' => cat_setting('admob_interstitial_id'),
+                    'adsterra_banner_code' => cat_setting('adsterra_banner_code'),
+                    'adsterra_popunder_code' => cat_setting('adsterra_popunder_code'),
+                    'adsterra_native_code' => cat_setting('adsterra_native_code'),
+                    'adsterra_social_bar_code' => cat_setting('adsterra_social_bar_code'),
+                    'adsterra_direct_link' => cat_setting('adsterra_direct_link'),
                 ];
             }
         }
@@ -758,7 +766,7 @@ function handle_catalog(string $action, string $method): void
              ORDER BY h.updated_at DESC LIMIT $per OFFSET " . (($page - 1) * $per),
             [$profile['id'], $profile['id']]
         );
-        $total = (int) Db::val('SELECT COUNT(*) FROM history h JOIN contents c ON c.id = h.content_id WHERE h.profile_id = ? AND c.status="active"', [$profile['id']]);
+        $total = (int) Db::val('SELECT COUNT(*) FROM history h JOIN contents c ON c.id = h.content_id WHERE h.profile_id = ? AND c.status="active" AND c.is_adult = 0', [$profile['id']]);
         Http::ok(['items' => array_map('cat_row', $rows), 'pagination' => Http::paginate($total, $page, $per)]);
         return;
     }
@@ -789,8 +797,34 @@ function handle_catalog(string $action, string $method): void
                duration = VALUES(duration), completed = VALUES(completed), updated_at = NOW()',
             [$profile['id'], $contentId, $episodeId, $position, $duration, $completed]
         );
-        Cache::flush();
+        // Progresso muda apenas "continuar assistindo" e o card do item aberto.
+        Cache::flushFor(['home', 'item']);
         Http::ok();
+        return;
+    }
+
+    // ---------------- Relatos de erro enviados pelos usuarios ----------------
+    if ($action === 'reports/create') {
+        $user = Auth::requireUser();
+        $title = trim((string) Http::input($body, 'title', ''));
+        $description = trim((string) Http::input($body, 'description', ''));
+        if ($title === '' || $description === '') {
+            Http::fail('Preencha o titulo e a descricao do erro.', 422, 'validation');
+        }
+        if (mb_strlen($title) > 200) {
+            throw new InvalidArgumentException('O titulo do erro deve ter no maximo 200 caracteres.');
+        }
+        if (mb_strlen($description) > 5000) {
+            throw new InvalidArgumentException('A descricao deve ter no maximo 5000 caracteres.');
+        }
+        Db::insert('error_reports', [
+            'user_id' => (int) $user['id'],
+            'user_name' => mb_substr((string) $user['name'], 0, 120),
+            'user_email' => mb_substr((string) $user['email'], 0, 190),
+            'title' => $title,
+            'description' => $description,
+        ]);
+        Http::ok(['message' => 'Seu erro foi reportado com sucesso. Nossa equipe irá analisar o ocorrido.']);
         return;
     }
 

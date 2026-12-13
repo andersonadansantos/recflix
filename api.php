@@ -26,10 +26,16 @@ if ($method === 'POST' && !in_array($action, $csrfExempt, true)) {
     Http::checkCsrf();
 }
 
-// Toda escrita invalida o cache de leitura do catalogo.
+// Toda escrita invalida o cache de leitura. Escritas leves (progresso) usam
+// invalidacao seletiva para nao derrubar o catalogo inteiro a cada segundo.
 if ($method === 'POST') {
-    register_shutdown_function(static function () {
-        Cache::flush();
+    $partialFlush = ['progress' => ['home', 'item']];
+    register_shutdown_function(static function () use ($action, $partialFlush) {
+        if (isset($partialFlush[$action])) {
+            Cache::flushFor($partialFlush[$action]);
+        } else {
+            Cache::flush();
+        }
     });
 }
 

@@ -5,7 +5,20 @@
 # Segredos (nunca versionar)
 .env
 .env.*
+!.env.example
 ACESSO TESTE.txt
+suba ppara VPS*
+*.pem
+*.key
+id_rsa
+id_ed25519
+*private*key*
+
+# Credenciais Google / service accounts
+*client_secret*.json
+client_secret_*.json
+*service-account*.json
+*service_account*.json
 
 # Dados gerados em tempo de execucao
 storage/cache/*

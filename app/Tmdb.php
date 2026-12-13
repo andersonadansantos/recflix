@@ -551,6 +551,7 @@ class Tmdb
             'homepage' => (string) ($d['homepage'] ?? ''),
             'tvmaze_id' => null,
             'tvmaze_url' => null,
+            'adult' => !empty($d['adult']),
             'sources' => ['tmdb' => true, 'tvmaze' => null],
         ];
     }
@@ -669,6 +670,11 @@ class Tmdb
         }
         if (trim((string) $content['age_rating']) === '' && $payload['age_rating']) {
             $update['age_rating'] = $payload['age_rating'];
+        }
+        // Sinalizacao explicita de conteudo adulto vinda do TMDB.
+        if (!empty($payload['adult'])) {
+            $update['is_adult'] = 1;
+            $update['status'] = 'hidden';
         }
         if ($update) {
             Db::update('contents', $update, 'id = ?', [(int) $content['id']]);

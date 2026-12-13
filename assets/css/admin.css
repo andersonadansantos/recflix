@@ -64,6 +64,19 @@ table.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; min
 .admin-table .row-actions .btn { padding: 5px 9px; font-size: 11.5px; }
 .table-empty { text-align: center; color: var(--muted); padding: 32px 12px; font-size: 13px; }
 
+/* Erros reportados */
+.report-list { display: flex; flex-direction: column; }
+.report-item { padding: 16px 18px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.report-item:last-child { border-bottom: 0; }
+.report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.report-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.report-title strong { font-size: 14px; }
+.report-desc { margin: 0 0 10px; color: #cfcfcf; font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.report-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted-2); font-size: 11.5px; }
+.report-meta strong { color: #c9c9c9; font-weight: 600; }
+.btn.icon-only { padding: 6px 8px; line-height: 1; }
+.btn.icon-only svg { width: 15px; height: 15px; display: block; }
+
 .badge {
   display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
   border-radius: 100px; padding: 2px 9px; letter-spacing: .04em; text-transform: uppercase;

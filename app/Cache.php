@@ -27,7 +27,14 @@ class Cache
     public static function key(string $action, array $params, int $profileId): string
     {
         ksort($params);
-        return hash('sha256', $action . '|' . json_encode($params) . '|p' . $profileId . '|v' . self::version());
+        return self::slug($action) . '--' . hash('sha256', $action . '|' . json_encode($params) . '|p' . $profileId . '|v' . self::version());
+    }
+
+    /** Prefixo estavel por acao, usado para invalidacao seletiva. */
+    private static function slug(string $action): string
+    {
+        $slug = strtolower((string) preg_replace('/[^a-z0-9_-]+/', '_', $action));
+        return substr($slug, 0, 40) ?: 'a';
     }
 
     public static function get(string $key): ?string
@@ -80,6 +87,20 @@ class Cache
         @file_put_contents($dir . '/version.txt', (string) (self::version() + 1), LOCK_EX);
         foreach ((array) glob($dir . '/*.json') as $f) {
             @unlink($f);
+        }
+    }
+
+    /**
+     * Invalida apenas as acoes informadas. Usado em escritas leves
+     * (ex.: progresso de reproducao) para nao derrubar o catalogo inteiro.
+     */
+    public static function flushFor(array $actions): void
+    {
+        $dir = self::dir();
+        foreach (array_unique($actions) as $action) {
+            foreach ((array) glob($dir . '/' . self::slug((string) $action) . '--*.json') as $f) {
+                @unlink($f);
+            }
         }
     }
 }

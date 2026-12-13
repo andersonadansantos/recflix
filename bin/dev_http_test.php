@@ -88,7 +88,7 @@ $admin->csrf = $r['json']['data']['csrf'] ?? '';
 check('csrf gerado', strlen($admin->csrf) > 20);
 
 $r = $admin->call('home');
-check('catalogo exige login (401)', $r['status'] === 401, $r['status']);
+check('catalogo permite visitante (200)', $r['status'] === 200 && ($r['json']['data']['guest'] ?? false) === true, $r['raw']);
 
 $r = $admin->call('auth/login', 'POST', ['email' => 'admin@recflix.local', 'password' => 'errada']);
 check('login invalido retorna 401', $r['status'] === 401, $r['status']);
@@ -98,7 +98,7 @@ check('login admin OK', $r['status'] === 200 && !empty($r['json']['ok']), $r['ra
 $admin->csrf = $r['json']['data']['csrf'] ?? $admin->csrf;
 
 $r = $admin->call('home');
-check('home sem perfil retorna 428', $r['status'] === 428, $r['status'] . ' ' . $r['raw']);
+check('home sem perfil selecionado retorna vazio', $r['status'] === 200 && ($r['json']['data']['profile'] ?? null) === null && empty($r['json']['data']['rows']), $r['raw']);
 
 $r = $admin->call('profiles/list');
 $profileId = $r['json']['data'][0]['id'] ?? 0;
@@ -234,7 +234,7 @@ check('admin lista usuarios', $r['status'] === 200 && count($r['json']['data']) 
 $user = new Client();
 $user->syncCsrf();
 $email = 'teste' . bin2hex(random_bytes(3)) . '@recflix.local';
-$r = $user->call('auth/register', 'POST', ['name' => 'Usuario Teste', 'email' => $email, 'password' => 'SenhaForte@123']);
+$r = $user->call('auth/register', 'POST', ['name' => 'Usuario Teste', 'email' => $email, 'password' => 'SenhaForte@123', 'privacy_accepted' => true, 'privacy_version' => '1.0']);
 check('cadastro publico funciona', $r['status'] === 200, $r['raw']);
 $r = $user->call('auth/status');
 check('cadastro faz login automatico', !empty($r['json']['data']['authenticated']), $r['raw']);
@@ -254,8 +254,29 @@ $r = $user->call('auth/reset', 'POST', ['token' => $token, 'password' => 'NovaSe
 check('redefinicao de senha funciona', $r['status'] === 200, $r['raw']);
 $r = $user->call('auth/login', 'POST', ['email' => $email, 'password' => 'NovaSenha@456']);
 check('login com nova senha', $r['status'] === 200, $r['raw']);
+$user->csrf = $r['json']['data']['csrf'] ?? $user->csrf;
+
+// ---------- Relatos de erro ----------
+$r = $user->call('reports/create', 'POST', ['title' => '', 'description' => '']);
+check('relato de erro vazio rejeitado', $r['status'] === 422, $r['raw']);
+$r = $user->call('reports/create', 'POST', ['title' => 'Teste E2E relato', 'description' => 'Descricao do relato de teste E2E.']);
+check('usuario autenticado cria relato', $r['status'] === 200, $r['raw']);
+$reportId = (int) Db::val('SELECT id FROM error_reports WHERE title = ? ORDER BY id DESC LIMIT 1', ['Teste E2E relato']);
+check('relato gravado no banco', $reportId > 0);
+$r = $admin->call('admin/reports/list');
+$reportTitles = array_column($r['json']['data'] ?? [], 'title');
+check('admin lista erros reportados', $r['status'] === 200 && in_array('Teste E2E relato', $reportTitles, true), $reportTitles);
+$r = $admin->call('admin/reports/delete', 'POST', ['id' => $reportId]);
+check('admin exclui relato reportado', $r['status'] === 200, $r['raw']);
+check('relato removido do banco', !Db::val('SELECT id FROM error_reports WHERE id = ?', [$reportId]));
+
+$anon = new Client();
+$anon->syncCsrf();
+$r = $anon->call('reports/create', 'POST', ['title' => 'Anonimo', 'description' => 'Nao deve ser aceito.']);
+check('visitante nao pode reportar (401)', $r['status'] === 401, $r['status']);
 
 // ---------- Cleanup ----------
+Db::q("DELETE FROM error_reports WHERE title LIKE 'Teste E2E%'");
 Db::q('DELETE FROM contents WHERE source_list_id = ?', [$listId]);
 Db::q('DELETE FROM m3u_lists WHERE id = ?', [$listId]);
 Db::q('DELETE FROM categories WHERE id NOT IN (SELECT DISTINCT category_id FROM contents WHERE category_id IS NOT NULL)');

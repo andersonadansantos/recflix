@@ -1,8 +1,33 @@
 <?php
 /**
  * RECFLIX - plataforma IPTV premium
- * Configuracao central. Valores podem ser sobrescritos por variaveis de ambiente.
+ * Configuracao central. Valores podem ser sobrescritos por variaveis de ambiente
+ * ou por um arquivo .env na raiz do projeto (nao versionado).
  */
+
+// Carrega .env (formato KEY=VALUE) sem sobrescrever variaveis ja definidas no ambiente.
+$envFile = (defined('RECFLIX_ROOT') ? RECFLIX_ROOT : dirname(__DIR__)) . '/.env';
+if (is_file($envFile) && is_readable($envFile)) {
+    foreach ((array) file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
+            continue;
+        }
+        [$key, $value] = explode('=', $line, 2);
+        $key = trim($key);
+        $value = trim($value);
+        if ($key === '') {
+            continue;
+        }
+        if (preg_match('/^"(.*)"$/', $value, $m) || preg_match("/^'(.*)'$/", $value, $m)) {
+            $value = $m[1];
+        }
+        if (getenv($key) === false) {
+            putenv($key . '=' . $value);
+            $_ENV[$key] = $value;
+        }
+    }
+}
 
 $env = static function (string $key, $default) {
     $v = getenv($key);
@@ -21,7 +46,8 @@ return [
         'name' => 'RECFLIX',
         'timezone' => 'America/Sao_Paulo',
         // Quando true, o link de redefinicao de senha aparece na tela (sem servidor de e-mail).
-        'dev' => $env('RECFLIX_DEV', '1') === '1',
+        // Padrao seguro: desligado. Habilite no .env local com RECFLIX_DEV=1.
+        'dev' => $env('RECFLIX_DEV', '0') === '1',
         'max_profiles' => 5,
     ],
     'security' => [
@@ -38,6 +64,9 @@ return [
         'max_bytes' => 256 * 1024 * 1024, // 256 MB por lista
         'user_agent' => 'RECFLIX/1.0 (+IPTV manager)',
         'max_redirects' => 3,
+        // Execucoes sem heartbeat por mais de X minutos sao consideradas mortas.
+        'stale_minutes' => 60,
+        'stale_queued_minutes' => 120,
     ],
     // Intervalos permitidos de atualizacao automatica (horas). 0 = manual.
     'intervals' => [0, 1, 6, 12, 24],

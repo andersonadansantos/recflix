@@ -127,7 +127,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <p>O sistema utiliza cookies de sessao para manter o usuario autenticado e token CSRF para proteger operacoes sensiveis. Nao utilizamos cookies de rastreamento de terceiros alem dos necessarios ao funcionamento.</p>
 
   <h2 id="publicidade">7. Publicidade</h2>
-  <p>Usuarios do plano gratuito podem visualizar anuncios antes da reproducao. Os anuncios podem incluir video e imagem, conforme configuracao do administrador. Fornecedores externos, como Google AdMob, podem ser utilizados quando configurados.</p>
+  <p>Usuarios do plano gratuito podem visualizar anuncios antes da reproducao. Os anuncios podem incluir video e imagem, conforme configuracao do administrador. Fornecedores externos, como Adsterra, podem ser utilizados quando configurados.</p>
 
   <h2 id="seguranca">8. Armazenamento, protecao e seguranca</h2>
   <ul>

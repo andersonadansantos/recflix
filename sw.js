@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recflix-shell-v1';
+const CACHE_NAME = 'recflix-shell-v6';
 const SHELL = [
   './',
   './index.html',
@@ -31,7 +31,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api.php') || url.pathname.startsWith('/api/')) return;
+  // Nunca cachear a API (sessao/CSRF e dados mudam a cada requisicao),
+  // inclusive quando o app esta publicado em subdiretorio (ex.: /recflix/api.php).
+  if (url.pathname.endsWith('/api.php') || url.pathname.includes('/api/')) return;
 
   event.respondWith(
     caches.match(req).then((cached) => {

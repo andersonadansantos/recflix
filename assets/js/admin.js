@@ -30,6 +30,7 @@ const AdminApp = (() => {
     { id: 'users', label: 'Usuarios', href: '#/users', icon: ICONS.user, superOnly: true },
     { id: 'privacy', label: 'Privacidade', href: '#/privacy', icon: ICONS.info, superOnly: true },
     { id: 'deletions', label: 'Exclusoes de conta', href: '#/deletions', icon: ICONS.close, superOnly: true },
+    { id: 'reports', label: 'Erros reportados', href: '#/reports', icon: ICONS.alert },
     { id: 'email', label: 'E-mail', href: '#/email', icon: ICONS.info, superOnly: true },
     { id: 'settings', label: 'Configuracoes', href: '#/settings', icon: ICONS.settings, superOnly: true },
   ];
@@ -77,6 +78,8 @@ const AdminApp = (() => {
           sitekey: turnstileSiteKey(),
           size: 'flexible',
           theme: 'auto',
+          appearance: 'always',
+          language: 'pt-br',
           callback: (token) => { wrap.dataset.token = token || ''; },
           'expired-callback': () => { delete wrap.dataset.token; },
           'error-callback': () => { delete wrap.dataset.token; },
@@ -219,6 +222,7 @@ const AdminApp = (() => {
       googleplay: renderGooglePlayConfig,
       privacy: renderPrivacyConfig,
       deletions: renderDeletions,
+      reports: renderReportedErrors,
       ads: renderAds,
       users: renderUsers,
       email: renderEmailConfig,
@@ -1264,6 +1268,52 @@ const AdminApp = (() => {
     ));
   }
 
+  async function renderReportedErrors(main) {
+    const items = await API.get('admin/reports/list');
+    clear(main);
+    main.appendChild(header('Erros reportados', `${items.length} relato(s) enviados pelos usuarios.`, [btn('Atualizar', 'btn-ghost', route)]));
+    if (!items.length) {
+      main.appendChild(el('div', { class: 'admin-card' },
+        el('p', { style: 'color:#b3b3b3;margin:0', text: 'Nenhum erro reportado ate o momento.' })));
+      return;
+    }
+    const list = el('div', { class: 'report-list' });
+    items.forEach((r) => {
+      list.appendChild(el('article', { class: 'report-item' },
+        el('div', { class: 'report-head' },
+          el('div', { class: 'report-title' },
+            badge('Erro', 'err'),
+            el('strong', { text: r.title })),
+          el('button', {
+            class: 'btn btn-danger btn-sm icon-only',
+            type: 'button',
+            'aria-label': `Excluir relatorio: ${r.title}`,
+            title: 'Excluir relatorio',
+            html: ICONS.trash,
+            onclick: () => deleteReportedError(r),
+          })),
+        el('p', { class: 'report-desc', text: r.description }),
+        el('div', { class: 'report-meta' },
+          el('span', {}, el('strong', { text: r.user_name || 'Usuario removido' }), r.user_email ? ` · ${r.user_email}` : ''),
+          el('span', { text: `ID ${r.user_id || '—'}` }),
+          el('span', { text: humanDate(r.created_at) })),
+      ));
+    });
+    main.appendChild(el('div', { class: 'admin-card flat' }, list));
+  }
+
+  async function deleteReportedError(report) {
+    const ok = await confirmDialog('Excluir relatorio', `Excluir permanentemente "${report.title}"?`, 'Excluir');
+    if (!ok) return;
+    try {
+      const res = await API.post('admin/reports/delete', { id: report.id });
+      toast(res.message || 'Relatorio excluido.');
+      route();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
   async function renderDuplicates(main) {
     const groups = await API.get('admin/duplicates');
     clear(main);
@@ -1927,12 +1977,13 @@ const AdminApp = (() => {
     const data = await API.get('admin/settings');
     const s = data.settings || {};
     clear(main);
-    main.appendChild(header('Anuncios', 'Monetizacao do plano gratuito com Google AdMob e anuncio em video.'));
+    main.appendChild(header('Anuncios', 'Monetizacao do plano gratuito com Adsterra e anuncio em video.'));
     const adsEnabled = el('input', { type: 'checkbox', checked: s.ads_enabled === '1' });
-    const appId = el('input', { class: 'input', value: s.admob_app_id || '', placeholder: 'ca-app-pub-xxxxxxxx~yyyyyyyy' });
-    const clientId = el('input', { class: 'input', value: s.admob_client_id || '', placeholder: 'ca-app-pub-xxxxxxxx~yyyyyyyy (app)' });
-    const bannerId = el('input', { class: 'input', value: s.admob_banner_id || '', placeholder: 'ca-app-pub-xxxxxxxx/zzzzzzzz' });
-    const interstitialId = el('input', { class: 'input', value: s.admob_interstitial_id || '', placeholder: 'ca-app-pub-xxxxxxxx/zzzzzzzz' });
+    const bannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_banner_code || '', placeholder: 'Cole aqui o codigo do banner Adsterra' });
+    const popunderCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_popunder_code || '', placeholder: 'Cole aqui o codigo do popunder Adsterra' });
+    const nativeCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_native_code || '', placeholder: 'Cole aqui o codigo do native banner Adsterra' });
+    const socialBarCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_social_bar_code || '', placeholder: 'Cole aqui o codigo do social bar Adsterra' });
+    const directLink = el('input', { class: 'input', value: s.adsterra_direct_link || '', placeholder: 'https://... (smartlink/direct link)' });
     const videoUrl = el('input', { class: 'input', value: s.ad_video_url || '', placeholder: 'https://.../anuncio.mp4' });
     const imageUrl = el('input', { class: 'input', value: s.ad_image_url || '', placeholder: 'https://.../banner.jpg' });
     const clickUrl = el('input', { class: 'input', value: s.ad_click_url || '', placeholder: 'https://.../campanha' });
@@ -1943,10 +1994,11 @@ const AdminApp = (() => {
       try {
         const res = await API.post('admin/settings', {
           ads_enabled: adsEnabled.checked,
-          admob_app_id: appId.value.trim(),
-          admob_client_id: clientId.value.trim(),
-          admob_banner_id: bannerId.value.trim(),
-          admob_interstitial_id: interstitialId.value.trim(),
+          adsterra_banner_code: bannerCode.value.trim(),
+          adsterra_popunder_code: popunderCode.value.trim(),
+          adsterra_native_code: nativeCode.value.trim(),
+          adsterra_social_bar_code: socialBarCode.value.trim(),
+          adsterra_direct_link: directLink.value.trim(),
           ad_video_url: videoUrl.value.trim(),
           ad_image_url: imageUrl.value.trim(),
           ad_click_url: clickUrl.value.trim(),
@@ -1966,13 +2018,14 @@ const AdminApp = (() => {
         el('div', { class: 'field' }, el('label', { text: 'Liberar botao pular apos (segundos)' }), skip),
       ),
       el('div', { class: 'divider' }),
-      el('h2', { text: 'Google AdMob' }),
-      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Os IDs ficam disponiveis para os aplicativos moveis e para integracao do IMA no web. O anuncio em video acima vale para o navegador.' }),
+      el('h2', { text: 'Adsterra' }),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Cole os codigos gerados no painel do Adsterra. O anuncio em video acima vale para o navegador.' }),
       el('div', { class: 'form-grid' },
-        el('div', { class: 'field' }, el('label', { text: 'App ID do AdMob' }), appId),
-        el('div', { class: 'field' }, el('label', { text: 'Client ID' }), clientId),
-        el('div', { class: 'field' }, el('label', { text: 'Bloco de banner' }), bannerId),
-        el('div', { class: 'field' }, el('label', { text: 'Bloco intersticial' }), interstitialId),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner' }), bannerCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do popunder' }), popunderCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do native banner' }), nativeCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do social bar' }), socialBarCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Link direto (smartlink)' }), directLink),
       ),
       el('div', { style: 'margin-top:16px' }, saveBtn),
     ));

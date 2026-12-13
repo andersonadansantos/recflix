@@ -35,5 +35,10 @@ if ($exists) {
     echo "Indice idx_list_active criado.\n";
 }
 
-$pdo->exec('ANALYZE TABLE content_sources');
-echo "Estatisticas atualizadas.\n";
+try {
+    $pdo->exec('ANALYZE TABLE content_sources');
+    echo "Estatisticas atualizadas.\n";
+} catch (Throwable $e) {
+    // ANALYZE e opcional; em tabelas grandes pode estourar o tempo do servidor.
+    echo "Aviso: ANALYZE TABLE content_sources nao concluiu (" . $e->getMessage() . ").\n";
+}

@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+ACESSO TESTE.txt
+suba ppara VPS*
+*.log
+*.pem
+*.key
+storage/cache/*
+storage/locks/*
+storage/logs/*
+storage/tv/*
