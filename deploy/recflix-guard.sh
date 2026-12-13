@@ -17,10 +17,15 @@ flock -n 9 || exit 0
 
 # 1. Keep an independent Traefik routing file for recflix.com.br.
 #    Easypanel only rewrites main.yaml, so this survives its reconciliations.
+#    chattr +i protects the file against being deleted/overwritten by the panel.
+HAVE_CHATTR=0
+command -v chattr >/dev/null 2>&1 && HAVE_CHATTR=1
+[ "$HAVE_CHATTR" = 1 ] && chattr -i "$OVERRIDE" 2>/dev/null
 if [ -f "$SRC" ] && ! cmp -s "$SRC" "$OVERRIDE"; then
   install -m 644 "$SRC" "$OVERRIDE.tmp" && mv -f "$OVERRIDE.tmp" "$OVERRIDE"
   log "traefik override restored"
 fi
+[ "$HAVE_CHATTR" = 1 ] && [ -f "$OVERRIDE" ] && chattr +i "$OVERRIDE" 2>/dev/null
 
 if ! docker service inspect "$SVC" >/dev/null 2>&1; then
   log "service $SVC missing"

@@ -18,8 +18,12 @@ variáveis `RECFLIX_DB_*`, quebrando a conexão com o banco.
    reescreve `main.yaml`, então o override sobrevive às reconciliações.
 2. `recflix-guard.sh` roda a cada minuto pelo cron e:
    - restaura o override do Traefik se ele sumir ou for alterado;
+   - aplica `chattr +i` no override para o Easypanel não conseguir removê-lo;
    - reaplica as variáveis `RECFLIX_DB_*` no serviço Swarm se um redeploy removê-las;
    - garante que o serviço continue com 1 réplica em execução.
+
+Para editar o override depois, rode `chattr -i /etc/easypanel/traefik/config/recflix-override.yaml`
+antes da alteração (o guarda reaplica a proteção no minuto seguinte).
 
 ## Instalação no servidor (root)
 
