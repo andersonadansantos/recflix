@@ -1165,6 +1165,7 @@ const App = (() => {
             body.appendChild(el('p', { style: 'text-align:center;margin:0;color:#b3b3b3', text: 'Sua assinatura foi ativada com sucesso.' }));
           } catch (e) { /* ignora */ }
           toast('Pagamento confirmado. Assinatura ativada!', 'success');
+          if (st && st.plan) { State.plan = st.plan; State.isPaid = true; }
           if (btn) loadingButton(btn, false);
           await refreshSession();
           setTimeout(() => {
@@ -1172,7 +1173,7 @@ const App = (() => {
             go('/home');
           }, 1800);
         }
-      } catch (e) { /* ignore */ }
+      } catch (e) { console.error('pix status check failed', e); }
     };
     poll = setInterval(check, 1000);
 
