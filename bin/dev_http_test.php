@@ -90,7 +90,7 @@ check('csrf gerado', strlen($admin->csrf) > 20);
 $r = $admin->call('home');
 check('catalogo permite visitante (200)', $r['status'] === 200 && ($r['json']['data']['guest'] ?? false) === true, $r['raw']);
 
-$r = $admin->call('auth/login', 'POST', ['email' => 'admin@recflix.local', 'password' => 'errada']);
+$r = $admin->call('auth/login', 'POST', ['email' => 'admin@recflix.com.br', 'password' => 'errada']);
 check('login invalido retorna 401', $r['status'] === 401, $r['status']);
 
 $r = $admin->call('auth/login', 'POST', ['email' => 'admin@recflix.local', 'password' => 'Recflix@2026']);

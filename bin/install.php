@@ -522,6 +522,9 @@ $defaults += [
     'tvmaze_enabled' => '1',
     'google_login_enabled' => '0',
     'google_client_id' => '',
+    'facebook_login_enabled' => '1',
+    'facebook_app_id' => '',
+    'facebook_app_secret' => '',
     'privacy_version' => '1.0',
     'privacy_app_name' => 'RECFLIX',
     'privacy_company_name' => '',
@@ -542,10 +545,10 @@ echo "Configuracoes iniciais OK.\n";
 
 $planSeed = $pdo->prepare('INSERT IGNORE INTO plans (code, name, description, price, period_days, benefits, show_ads, is_active, sort) VALUES (?,?,?,?,?,?,?,?,?)');
 $plans = [
-    ['free', 'Gratuito', 'Acesso ao catalogo com anuncios antes da reproducao.', 0, 0, "Acesso a filmes, series e canais ao vivo\nAnuncio antes da reproducao\n1 perfil", 1, 1, 10],
-    ['monthly', 'Mensal', 'Assinatura mensal sem anuncios.', 29.90, 30, "Catalogo completo sem anuncios\nReproducao em qualquer dispositivo\nSuporte por e-mail\nPerfis ilimitados", 0, 1, 20],
-    ['semiannual', 'Semestral', 'Assinatura de seis meses sem anuncios.', 149.90, 180, "Catalogo completo sem anuncios\nEconomia em relacao ao mensal\nReproducao em qualquer dispositivo\nPerfis ilimitados", 0, 1, 30],
-    ['annual', 'Anual', 'Assinatura anual sem anuncios.', 249.90, 365, "Catalogo completo sem anuncios\nMelhor preco por mes\nReproducao em qualquer dispositivo\nPerfis ilimitados", 0, 1, 40],
+    ['free', 'Gratis', 'Acesso ao catalogo com anuncios antes da reproducao.', 0, 0, "Acesso a filmes, series e canais ao vivo\nCom anuncio\n1 perfil", 1, 1, 10],
+    ['monthly', 'Mensal', 'Assinatura mensal sem anuncios.', 15.00, 30, "Catalogo completo sem anuncios\nReproducao em qualquer dispositivo\n2 perfis", 0, 1, 20],
+    ['semiannual', 'Semestral', 'Assinatura de seis meses sem anuncios.', 75.00, 180, "Catalogo completo sem anuncios\nEconomia em relacao ao mensal\nReproducao em qualquer dispositivo\n5 Perfis", 0, 1, 30],
+    ['annual', 'Anual', 'Assinatura anual sem anuncios.', 150.00, 365, "Catalogo completo sem anuncios\nMelhor preco por mes\nReproducao em qualquer dispositivo\n10 Perfis", 0, 1, 40],
 ];
 foreach ($plans as $p) {
     $planSeed->execute($p);
