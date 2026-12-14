@@ -355,7 +355,7 @@ button { cursor: pointer; }
 }
 .streaming-logos::-webkit-scrollbar { display: none; }
 .streaming-logos img {
-  height: 30px; width: auto; flex: 0 0 auto;
+  max-width: 250px; height: auto; flex: 0 0 auto;
   opacity: 1;
   transition: opacity .2s ease, transform .2s ease;
 }
