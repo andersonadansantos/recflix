@@ -169,47 +169,53 @@ button { cursor: pointer; }
 .google-auth { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin: 2px 0 18px; }
 .google-auth-wrap { position: relative; width: 100%; }
 /* Botao oficial do Google: visivel, no lugar do botao do site. */
-.google-slot { width: 100%; }
-.google-slot iframe { border: 0; display: block; }
+.google-slot {
+  width: 100%; border-radius: 999px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 22px rgba(0, 0, 0, .24);
+  transition: box-shadow .22s, transform .12s;
+}
+.google-slot:hover { box-shadow: 0 2px 4px rgba(0, 0, 0, .32), 0 12px 28px rgba(0, 0, 0, .32); }
+.google-slot:active { transform: scale(.994); }
+.google-slot iframe { border: 0; display: block; border-radius: 999px; }
 
 /* Verificacao Cloudflare Turnstile */
 .turnstile-wrap { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 65px; margin: 12px 0; }
 .turnstile-wrap > div { width: 100%; }
 .turnstile-wrap iframe { max-width: 100%; border: 0; }
 .google-btn {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  width: 100%; height: 46px; padding: 0 22px; border-radius: 10px; cursor: pointer;
-  background: linear-gradient(180deg, #ffffff 0%, #edf0f4 100%);
-  color: #1f1f1f; border: 1px solid rgba(0, 0, 0, .35);
-  font: inherit; font-weight: 600; font-size: 14.5px; letter-spacing: .01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .22);
-  transition: background .2s, box-shadow .22s, transform .12s, filter .2s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 40px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 100%);
+  color: #1f1f1f; border: 1px solid rgba(0, 0, 0, .12);
+  font: inherit; font-weight: 500; font-size: 14px; letter-spacing: .01em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .16);
+  transition: background .18s, box-shadow .2s, transform .12s, filter .18s;
 }
-.google-auth:hover .google-btn { filter: brightness(1.03); box-shadow: 0 2px 4px rgba(0, 0, 0, .35), 0 10px 26px rgba(0, 0, 0, .32); }
-.google-auth:active .google-btn { transform: scale(.994); }
+.google-auth:hover .google-btn { filter: brightness(1.02); box-shadow: 0 2px 4px rgba(0, 0, 0, .22), 0 8px 20px rgba(0, 0, 0, .22); }
+.google-auth:active .google-btn { transform: scale(.988); }
 .google-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.google-btn-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: 0 0 auto; }
-.google-btn-logo svg { width: 20px; height: 20px; display: block; }
+.google-btn-logo { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; }
+.google-btn-logo svg { width: 18px; height: 18px; display: block; }
 .google-btn-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Botao Continuar com o Facebook */
 .fb-auth { display: flex; flex-direction: column; width: 100%; margin: 0 0 16px; }
 .fb-btn {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  width: 100%; height: 46px; padding: 0 22px; border-radius: 10px; cursor: pointer;
-  background: linear-gradient(180deg, #ffffff 0%, #eef1f6 100%);
-  color: #12233b; border: 1px solid rgba(0, 0, 0, .35);
-  font: inherit; font-weight: 600; font-size: 14.5px; letter-spacing: .01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .22);
-  transition: background .2s, box-shadow .22s, transform .12s, filter .2s, opacity .2s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 40px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 100%);
+  color: #12233b; border: 1px solid rgba(0, 0, 0, .12);
+  font: inherit; font-weight: 500; font-size: 14px; letter-spacing: .01em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .16);
+  transition: background .18s, box-shadow .2s, transform .12s, filter .18s, opacity .2s;
 }
-.fb-btn:hover { filter: brightness(1.03); box-shadow: 0 2px 4px rgba(0, 0, 0, .35), 0 10px 26px rgba(0, 0, 0, .32); }
-.fb-btn:active { transform: scale(.994); }
+.fb-btn:hover { filter: brightness(1.02); box-shadow: 0 2px 4px rgba(0, 0, 0, .22), 0 8px 20px rgba(0, 0, 0, .22); }
+.fb-btn:active { transform: scale(.988); }
 .fb-btn:focus-visible { outline: 2px solid #1877F2; outline-offset: 3px; }
 .fb-btn[disabled] { opacity: .7; cursor: progress; }
 .fb-btn.is-loading .fb-btn-label { opacity: .75; }
-.fb-btn-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: 0 0 auto; }
-.fb-btn-logo svg { width: 20px; height: 20px; display: block; }
+.fb-btn-logo { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; }
+.fb-btn-logo svg { width: 18px; height: 18px; display: block; }
 .fb-btn-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .auth-links { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; font-size: 13px; color: var(--muted); }
 .auth-links a { color: #fff; }

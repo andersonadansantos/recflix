@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="assets/css/app.css?v=20261288">
+<link rel="stylesheet" href="assets/css/app.css?v=20261289">
 <style>
   .tv-page { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #1a0b0c 0%, #080808 62%); }
   .tv-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 4vw; }

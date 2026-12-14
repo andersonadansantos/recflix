@@ -16,7 +16,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <meta name="description" content="O que e a RECFLIX, de onde vem o catalogo e como a plataforma funciona.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="sobre">
-<link rel="stylesheet" href="assets/css/app.css?v=20261288">
+<link rel="stylesheet" href="assets/css/app.css?v=20261289">
 <style>
   .doc-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .doc-page h1 { font-size: 32px; margin: 0 0 8px; }

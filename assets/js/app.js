@@ -460,7 +460,7 @@ const App = (() => {
         window.google.accounts.id.renderButton(slot, {
           type: 'standard',
           theme: 'outline',
-          size: 'large',
+          size: 'medium',
           text: mode === 'register' ? 'signup_with' : 'continue_with',
           shape: 'pill',
           logo_alignment: 'left',
