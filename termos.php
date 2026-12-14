@@ -18,7 +18,7 @@ $termsUpdated = trim((string) ($settings['privacy_updated_at'] ?? ''));
 <meta name="description" content="Termos de uso da RECFLIX: conta, planos, conteudo, anuncios, uso proibido e cancelamento.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="termos">
-<link rel="stylesheet" href="assets/css/app.css?v=20261282">
+<link rel="stylesheet" href="assets/css/app.css?v=20261284">
 <style>
   .doc-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .doc-page h1 { font-size: 32px; margin: 0 0 8px; }

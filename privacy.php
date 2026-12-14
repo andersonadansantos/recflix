@@ -21,7 +21,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo htmlspecialchars($appName, ENT_QUOTES, 'UTF-8'); ?> — Politica de Privacidade</title>
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/css/app.css?v=20261282">
+<link rel="stylesheet" href="assets/css/app.css?v=20261284">
 <style>
   .privacy-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .privacy-page h1 { font-size: 32px; margin: 0 0 8px; }
@@ -119,6 +119,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
     <li><strong>Mercado Pago:</strong> pagamentos realizados pelo site.</li>
     <li><strong>Google Play Billing:</strong> pagamentos realizados pelo aplicativo Android.</li>
     <li><strong>TMDB e TVmaze:</strong> consulta de metadados de filmes e series (o usuario nao envia dados pessoais a esses servicos; a plataforma consulta titulos).</li>
+    <li><strong>Facebook:</strong> quando o usuario escolhe entrar com o Facebook, recebemos do Facebook o nome, o e-mail e a foto do perfil. O Facebook recebe dados tecnicos da conexao, conforme as politicas dele.</li>
     <li><strong>Google AdSense:</strong> exibicao de anuncios, com cookies de publicidade apenas quando o usuario aceita o aviso de cookies (ver item 6).</li>
     <li>Fornecedores de hospedagem, infraestrutura e logs, quando aplicavel.</li>
   </ul>

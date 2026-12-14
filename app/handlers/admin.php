@@ -931,7 +931,16 @@ function handle_admin(string $action, string $method): void
             foreach ($rows as $r) {
                 $out[$r['k']] = $r['v'];
             }
-            Http::ok(['settings' => $out, 'intervals' => Config::get('intervals'), 'dev' => (bool) Config::get('app.dev')]);
+            // O App Secret nunca volta para o navegador. So informamos se ja existe.
+            $secretSet = trim((string) ($out['facebook_app_secret'] ?? '')) !== '';
+            unset($out['facebook_app_secret']);
+            Http::ok([
+                'settings' => $out,
+                'intervals' => Config::get('intervals'),
+                'dev' => (bool) Config::get('app.dev'),
+                'facebook_redirect_uri' => FacebookAuth::redirectUri(),
+                'facebook_secret_set' => $secretSet,
+            ]);
             return;
         }
         adm_superonly($user);
@@ -940,6 +949,7 @@ function handle_admin(string $action, string $method): void
             'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id',
+            'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
         ];
         foreach ($allowed as $key) {
             if (array_key_exists($key, $body)) {
@@ -949,7 +959,14 @@ function handle_admin(string $action, string $method): void
                         Http::fail('O Client ID do Google deve terminar em .apps.googleusercontent.com.', 422, 'validation');
                     }
                 }
-                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled'], true)) {
+                if ($key === 'facebook_app_id' && $value !== '' && !preg_match('/^\d{6,30}$/', $value)) {
+                    Http::fail('O App ID do Facebook deve ter apenas numeros.', 422, 'validation');
+                }
+                // App Secret em branco mantem o segredo ja salvo.
+                if ($key === 'facebook_app_secret' && trim($value) === '') {
+                    continue;
+                }
+                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled'], true)) {
                     $value = !empty($body[$key]) && $body[$key] !== '0' ? '1' : '0';
                 }
                 if ($key === 'ad_skip_seconds') {

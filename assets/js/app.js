@@ -58,6 +58,7 @@ const App = (() => {
     turnstileRequired: true,
     googleClientId: '',
     googleLogin: false,
+    facebookLogin: false,
     ads: null,
   };
   const app = document.getElementById('app');
@@ -78,6 +79,7 @@ const App = (() => {
     State.turnstileRequired = s.turnstile_required !== false;
     State.googleClientId = s.google_client_id || '';
     State.googleLogin = !!s.google_login && !!State.googleClientId;
+    State.facebookLogin = !!s.facebook_login;
     API.setCsrf(State.csrf);
     document.title = `${State.siteName} — Filmes, séries e TV ao vivo`;
   }
@@ -121,7 +123,7 @@ const App = (() => {
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
-      route();
+      if (!handleFacebookReturn()) route();
     } catch (err) {
       bootScreen.innerHTML = '';
       bootScreen.append(el('div', { class: 'brand' }, brandLogo()),
@@ -217,6 +219,27 @@ const App = (() => {
     wrap.appendChild(body);
     requestAnimationFrame(() => { if (wrap.isConnected) injectAdMarkup(body, code); });
     return wrap;
+  }
+
+  /** Trata a volta do login com Facebook (?fb=1, ?fb_created=1, ?fb_error=...). */
+  function handleFacebookReturn() {
+    const params = new URLSearchParams(location.search);
+    const error = params.get('fb_error');
+    const created = params.get('fb_created') === '1';
+    const done = params.has('fb');
+    if (!error && !created && !done) return false;
+    history.replaceState(null, '', location.pathname + (location.hash || ''));
+    if (error) {
+      renderLogin(error);
+      return true;
+    }
+    if (!State.user) {
+      renderLogin();
+      return true;
+    }
+    toast(created ? 'Conta criada com o Facebook.' : 'Bem-vindo!');
+    if (State.profile) go('/home'); else renderProfiles();
+    return true;
   }
 
   function route() {
@@ -445,6 +468,33 @@ const App = (() => {
     return wrap;
   }
 
+  /* ================= Login com Facebook ================= */
+  const FACEBOOK_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#1877F2" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>';
+
+  /** Botao "Continuar com o Facebook". O login acontece no servidor (OAuth). */
+  function facebookAuthBlock(error, mode) {
+    const wrap = el('div', { class: 'fb-auth' });
+    const label = mode === 'register' ? 'Cadastrar com o Facebook' : 'Continuar com o Facebook';
+    const btn = el('button', { class: 'fb-btn', type: 'button', 'aria-label': label },
+      el('span', { class: 'fb-btn-logo', html: FACEBOOK_LOGO }),
+      el('span', { class: 'fb-btn-label', text: label }));
+    btn.addEventListener('click', () => {
+      if (!State.facebookLogin) {
+        const message = 'Login com Facebook nao configurado. Avise o administrador.';
+        if (!error) { toast(message, 'error'); return; }
+        error.textContent = message;
+        error.classList.add('show');
+        return;
+      }
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      const base = location.pathname.replace(/index\.html$/i, '');
+      location.href = base + 'api.php?action=auth/facebook/start&mode=' + (mode === 'register' ? 'register' : 'login');
+    });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
   function authDivider() {
     return el('div', { style: 'display:flex;align-items:center;gap:12px;margin:0 0 14px;color:#8c8c8c;font-size:12px;text-transform:uppercase;letter-spacing:1px' },
       el('span', { style: 'flex:1;height:1px;background:#333' }),
@@ -478,8 +528,12 @@ const App = (() => {
     return el('div', { class: 'field' }, el('label', { for: input.id || '' , text: label }), input);
   }
 
-  function renderLogin() {
+  function renderLogin(initialMessage) {
     const error = formError();
+    if (initialMessage) {
+      error.textContent = initialMessage;
+      error.classList.add('show');
+    }
     const email = el('input', { class: 'input', id: 'login-email', type: 'email', required: '', autocomplete: 'email', placeholder: 'voce@email.com' });
     const password = el('input', { class: 'input', id: 'login-pass', type: 'password', required: '', autocomplete: 'current-password', placeholder: 'Sua senha' });
     const turnstileWrap = createTurnstileWidget();
@@ -524,6 +578,7 @@ const App = (() => {
       el('h1', { text: 'Entrar' }),
       el('p', { class: 'sub', text: 'Acesse seu catálogo, favoritos e canais ao vivo.' }),
       googleAuthBlock(error, null, 'login'),
+      facebookAuthBlock(error, 'login'),
       authDivider(),
       form,
       el('div', { class: 'auth-links' },
@@ -584,6 +639,7 @@ const App = (() => {
       el('h1', { text: 'Criar conta' }),
       el('p', { class: 'sub', text: 'Crie sua conta e seus perfis de streaming.' }),
       googleAuthBlock(error, null, 'register'),
+      facebookAuthBlock(error, 'register'),
       authDivider(),
       form,
       el('div', { class: 'auth-links' },

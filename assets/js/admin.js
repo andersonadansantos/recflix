@@ -1472,18 +1472,27 @@ const AdminApp = (() => {
     const interval = el('select', { class: 'select' }, ...[1, 6, 12, 24].map((v) => el('option', { value: v, text: `A cada ${v} hora${v > 1 ? 's' : ''}`, selected: Number(s.default_interval_hours) === v })));
     const googleLogin = el('input', { type: 'checkbox', checked: s.google_login_enabled !== '0' });
     const googleClientId = el('input', { class: 'input', value: s.google_client_id || '', placeholder: '000000000000-xxxxxxxx.apps.googleusercontent.com' });
+    const facebookLogin = el('input', { type: 'checkbox', checked: s.facebook_login_enabled !== '0' });
+    const facebookAppId = el('input', { class: 'input', value: s.facebook_app_id || '', placeholder: '1234567890123456' });
+    const facebookSecret = el('input', { class: 'input', type: 'password', value: '', autocomplete: 'new-password', placeholder: data.facebook_secret_set ? 'Configurado. Deixe vazio para manter.' : 'App Secret do Facebook' });
+    const facebookRedirect = el('input', { class: 'input', value: data.facebook_redirect_uri || '', readonly: '' });
     const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar configuracoes' });
     saveBtn.addEventListener('click', async () => {
       loadingButton(saveBtn, true, 'Salvando...');
       try {
-        const res = await API.post('admin/settings', {
+        const payload = {
           site_name: siteName.value.trim(),
           kids_max_age: kids.value,
           auto_sync_enabled: autoSync.checked,
           default_interval_hours: interval.value,
           google_login_enabled: googleLogin.checked,
           google_client_id: googleClientId.value.trim(),
-        });
+          facebook_login_enabled: facebookLogin.checked,
+          facebook_app_id: facebookAppId.value.trim(),
+        };
+        // Segredo vazio mantem o valor atual, sem apagar o que ja foi salvo.
+        if (facebookSecret.value.trim() !== '') payload.facebook_app_secret = facebookSecret.value.trim();
+        const res = await API.post('admin/settings', payload);
         toast(res.message);
       } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
     });
@@ -1507,6 +1516,15 @@ const AdminApp = (() => {
         el('div', { class: 'field' }, el('label', { text: 'Client ID do Google (OAuth 2.0 Web)' }), googleClientId),
       ),
       el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Crie o Client ID no Google Cloud Console em APIs e servicos > Credenciais > ID do cliente OAuth. Adicione a origem do site em "Origens JavaScript autorizadas".'),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Login com Facebook' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field' }, el('label', { class: 'checkbox-line' }, facebookLogin, 'Ativar botao "Continuar com Facebook" no login e no cadastro')),
+        el('div', { class: 'field' }, el('label', { text: 'App ID do Facebook' }), facebookAppId),
+        el('div', { class: 'field' }, el('label', { text: 'App Secret do Facebook' }), facebookSecret),
+        el('div', { class: 'field' }, el('label', { text: 'URL de retorno (Redirect URI)' }), facebookRedirect),
+      ),
+      el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Crie o app em developers.facebook.com > Meus apps. Ative o produto "Login do Facebook" e cole a URL de retorno acima em "URIs de redirecionamento do OAuth validos". Use HTTPS e coloque o app em modo Live para liberar o login do publico.'),
       el('div', { style: 'margin-top:16px' }, saveBtn),
       el('div', { class: 'notice-box', style: 'margin-top:18px' },
         el('strong', { text: 'Agendamento confiavel (Windows): ' }),

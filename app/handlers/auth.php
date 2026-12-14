@@ -24,12 +24,104 @@ function handle_auth(string $action, string $method): void
             'turnstile_required' => Turnstile::requiredForCurrentHost(),
             'google_client_id' => GoogleAuth::enabled() ? GoogleAuth::clientId() : '',
             'google_login' => GoogleAuth::enabled(),
+            'facebook_login' => FacebookAuth::enabled(),
             'plan' => $access['plan'] ? Plans::publicRow($access['plan']) : null,
             'is_paid' => $access['is_paid'],
             'show_ads' => $access['show_ads'],
             'pending_plan' => $access['pending']['plan_name'] ?? null,
         ]);
         return;
+    }
+
+    // ---------- Login / cadastro com Facebook (redirecionamento) ----------
+    if ($action === 'auth/facebook/start') {
+        $base = FacebookAuth::siteBase();
+        if (!FacebookAuth::enabled()) {
+            header('Location: ' . $base . '/?fb_error=' . rawurlencode('Login com Facebook nao configurado. Avise o administrador.'), true, 302);
+            exit;
+        }
+        $mode = (string) ($_GET['mode'] ?? 'login') === 'register' ? 'register' : 'login';
+        $state = bin2hex(random_bytes(16));
+        $_SESSION['fb_state'] = $state;
+        $_SESSION['fb_mode'] = $mode;
+        $_SESSION['fb_time'] = time();
+        header('Location: ' . FacebookAuth::loginUrl($state), true, 302);
+        exit;
+    }
+
+    if ($action === 'auth/facebook/callback') {
+        $base = FacebookAuth::siteBase();
+        $back = static function (string $message) use ($base): void {
+            header('Location: ' . $base . '/?fb_error=' . rawurlencode($message), true, 302);
+            exit;
+        };
+        $code = (string) ($_GET['code'] ?? '');
+        $state = (string) ($_GET['state'] ?? '');
+        $expected = (string) ($_SESSION['fb_state'] ?? '');
+        $issuedAt = (int) ($_SESSION['fb_time'] ?? 0);
+        unset($_SESSION['fb_state'], $_SESSION['fb_mode'], $_SESSION['fb_time']);
+
+        if (!FacebookAuth::enabled()) {
+            $back('Login com Facebook nao configurado. Avise o administrador.');
+        }
+        if (!empty($_GET['error']) || !empty($_GET['error_description'])) {
+            $back('O login com o Facebook foi cancelado.');
+        }
+        if ($code === '' || $expected === '' || $state === '' || !hash_equals($expected, $state)) {
+            $back('Sessao do login com Facebook expirada. Tente novamente.');
+        }
+        if ($issuedAt > 0 && time() - $issuedAt > 900) {
+            $back('Sessao do login com Facebook expirada. Tente novamente.');
+        }
+
+        try {
+            $token = FacebookAuth::exchangeCode($code);
+            $info = FacebookAuth::fetchProfile($token);
+            $email = Auth::validateEmail($info['email']);
+            Auth::throttleCheck($email);
+        } catch (Throwable $e) {
+            $back($e->getMessage());
+        }
+
+        $user = Db::one('SELECT * FROM users WHERE email = ?', [$email]);
+        if ($user) {
+            if ($user['status'] !== 'active') {
+                $back('Conta bloqueada. Fale com o administrador.');
+            }
+            Auth::recordAttempt($email, true);
+            Auth::login($user);
+            header('Location: ' . $base . '/?fb=1', true, 302);
+            exit;
+        }
+
+        $version = (string) (Db::val('SELECT v FROM settings WHERE k = ?', ['privacy_version']) ?: '1.0');
+        $name = trim($info['name']);
+        if ($name === '') {
+            $name = (string) strstr($email, '@', true);
+        }
+        $id = Db::insert('users', [
+            'name' => mb_substr($name, 0, 120),
+            'email' => $email,
+            'password_hash' => Auth::hash(bin2hex(random_bytes(24))),
+            'role' => 'user',
+            'status' => 'active',
+            'privacy_accepted_at' => date('Y-m-d H:i:s'),
+            'privacy_version' => $version,
+        ]);
+        Db::insert('profiles', ['user_id' => $id, 'name' => 'Principal', 'avatar' => 'red']);
+        Db::insert('privacy_acceptances', [
+            'user_id' => $id,
+            'policy_version' => $version,
+            'accepted_at' => date('Y-m-d H:i:s'),
+            'ip' => Http::clientIp(),
+            'user_agent' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+            'source' => 'facebook',
+        ]);
+        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
+        Auth::recordAttempt($email, true);
+        Auth::login($user);
+        header('Location: ' . $base . '/?fb_created=1', true, 302);
+        exit;
     }
 
     if ($action === 'auth/login') {
