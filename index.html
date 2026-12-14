@@ -206,7 +206,19 @@
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js?v=11').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=12').then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
+    // Quando uma versao nova do site assume o controle, recarrega uma vez
+    // para o navegador sair do HTML antigo.
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      try {
+        if (sessionStorage.getItem('recflix-sw-reload') === '1') return;
+        sessionStorage.setItem('recflix-sw-reload', '1');
+        setTimeout(() => sessionStorage.removeItem('recflix-sw-reload'), 8000);
+      } catch (e) { /* ignora */ }
+      location.reload();
+    });
   });
 }
 </script>
