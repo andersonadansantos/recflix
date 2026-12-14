@@ -127,7 +127,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 
   <h2 id="cookies">6. Cookies, sessoes e tecnologias semelhantes</h2>
   <p>O sistema usa cookies proprios, necessarios ao funcionamento: cookie de sessao autenticada, token CSRF e preferencias de interface, como o modo TV. Sem esses cookies o login nao funciona.</p>
-  <p>Cookies de terceiros para publicidade so sao gravados quando o usuario aceita o aviso de cookies exibido no site. Se o usuario recusar, o site continua funcionando e nenhum script de anuncio e carregado.</p>
+  <p>O aviso exibido no site informa o uso desses cookies de sessao. Os cookies de publicidade descritos no item 6.1 podem ser gravados ao carregar os anuncios, e o usuario pode desativa-los nos links indicados abaixo.</p>
   <h3>6.1 Cookies de publicidade do Google</h3>
   <ul>
     <li>Fornecedores, incluindo o Google, usam cookies para exibir anuncios com base em visitas anteriores do usuario a este e a outros sites.</li>
@@ -140,7 +140,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <h2 id="publicidade">7. Publicidade</h2>
   <p>Usuarios do plano gratuito podem ver anuncios. Os anuncios vem do Google AdSense, quando configurado pelo administrador. O Google pode usar cookies e identificadores para escolher os anuncios, conforme o item 6.</p>
   <p>Nao enviamos ao Google os dados pessoais de cadastro. O Google recebe dados tecnicos do navegador, como endereco IP, agente do usuario e pagina visitada.</p>
-  <p>Usuarios que recusam o aviso de cookies nao recebem anuncios e o script de anuncio nao e carregado.</p>
+  <p>Para limitar a publicidade personalizada, use os links do item 6.1 ou bloqueie cookies de terceiros no navegador. O site continua funcionando.</p>
 
   <h2 id="seguranca">8. Armazenamento, protecao e seguranca</h2>
   <ul>

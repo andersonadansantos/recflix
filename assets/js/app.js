@@ -118,8 +118,8 @@ const App = (() => {
       if (params.get('reset')) State.resetToken = params.get('reset');
       await refreshSession();
       await loadAds();
-      // Pede o aceite so quando existe anuncio configurado e ainda nao ha escolha.
-      if (!State.ads && State.adsConfig && adConsent() === '') showConsentBar();
+      // Aviso informativo de cookies: aparece uma vez por navegador.
+      if (adConsent() === '') showConsentBar();
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
@@ -147,17 +147,12 @@ const App = (() => {
 
   function showConsentBar() {
     if (document.querySelector('.consent-bar')) return;
-    const refuse = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Recusar' });
-    const accept = el('button', { class: 'btn btn-primary', type: 'button', text: 'Aceitar' });
-    const bar = el('div', { class: 'consent-bar', role: 'dialog', 'aria-label': 'Consentimento de cookies de publicidade' },
-      el('p', {}, 'Usamos cookies proprios para manter sua sessao. Com o seu aceite, o Google AdSense usa cookies para mostrar anuncios. Voce pode recusar e continuar usando o site. Detalhes na ',
+    const ok = el('button', { class: 'btn btn-primary', type: 'button', text: 'Entendi' });
+    const bar = el('div', { class: 'consent-bar', role: 'dialog', 'aria-label': 'Aviso de cookies' },
+      el('p', {}, 'Usamos cookies para manter sua sessao ativa e o site funcionando. Ao continuar navegando, voce concorda com esse uso. Detalhes na ',
         el('a', { href: 'politica-de-privacidade', text: 'Politica de Privacidade' }), '.'),
-      el('div', { class: 'consent-actions' }, refuse, accept));
-    refuse.addEventListener('click', () => saveAdConsent('refused'));
-    accept.addEventListener('click', () => {
-      saveAdConsent('accepted');
-      loadAds().then(() => route()).catch(() => {});
-    });
+      el('div', { class: 'consent-actions' }, ok));
+    ok.addEventListener('click', () => saveAdConsent('accepted'));
     document.body.appendChild(bar);
   }
 
@@ -169,8 +164,7 @@ const App = (() => {
     } catch (e) {
       State.adsConfig = null;
     }
-    // Sem aceite do aviso de cookies nenhum script de anuncio e carregado.
-    State.ads = adConsent() === 'accepted' ? State.adsConfig : null;
+    State.ads = State.adsConfig;
     if (!State.ads) return;
     if (State.ads.client_id && !document.getElementById('adsbygoogle-js')) {
       const s = document.createElement('script');
