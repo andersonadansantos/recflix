@@ -9,7 +9,7 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RECFLIX — Excluir conta</title>
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/css/app.css?v=20261241">
+<link rel="stylesheet" href="assets/css/app.css?v=20261282">
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">
@@ -46,7 +46,7 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
   <div class="notice-box" style="margin-top:20px">
     <strong>Importante: </strong>a exclusao da conta Recflix nao cancela automaticamente uma assinatura cobrada pela Google Play ou pelo Mercado Pago. Cancele a assinatura no respectivo gateway, quando aplicavel.
   </div>
-  <p style="margin-top:20px">Canal de contato para duvidas: contato@recflix.local.</p>
+  <p style="margin-top:20px">Canal de contato para duvidas: contato@recflix.com.br.</p>
 </main>
 <script src="assets/js/api.js?v=20261241"></script>
 <script>

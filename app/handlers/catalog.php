@@ -369,10 +369,12 @@ function handle_catalog(string $action, string $method): void
         $favIds = array_column(Db::all('SELECT content_id FROM favorites WHERE profile_id = ? ORDER BY created_at DESC LIMIT 20', [$pid]), 'content_id');
         $mylist = $favIds ? cat_query(['limit' => 20, 'ids' => $favIds], $profile) : [];
 
-        $recentMovies = $cards(cat_query(['type' => 'movie', 'limit' => 20, 'sort' => 'recent'], $profile));
-        $recentSeries = $cards(cat_query(['type' => 'series', 'limit' => 20, 'sort' => 'recent'], $profile));
-        $popularMovies = $cards(cat_query(['type' => 'movie', 'limit' => 20, 'sort' => 'popular'], $profile));
-        $popularSeries = $cards(cat_query(['type' => 'series', 'limit' => 20, 'sort' => 'popular'], $profile));
+        // Busca mais itens do que o necessario: a remocao de repetidos na home
+        // pode esvaziar a linha, e o excesso serve de reserva.
+        $recentMovies = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'sort' => 'recent'], $profile));
+        $recentSeries = $cards(cat_query(['type' => 'series', 'limit' => 80, 'sort' => 'recent'], $profile));
+        $popularMovies = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'sort' => 'popular'], $profile));
+        $popularSeries = $cards(cat_query(['type' => 'series', 'limit' => 80, 'sort' => 'popular'], $profile));
         $ranked = static function (array $list): array {
             $out = [];
             $i = 0;
@@ -382,8 +384,8 @@ function handle_catalog(string $action, string $method): void
             }
             return $out;
         };
-        $topMovies = $ranked(cat_query(['type' => 'movie', 'limit' => 10, 'sort' => 'top'], $profile));
-        $topSeries = $ranked(cat_query(['type' => 'series', 'limit' => 10, 'sort' => 'top'], $profile));
+        $topMovies = $ranked(cat_query(['type' => 'movie', 'limit' => 30, 'sort' => 'top'], $profile));
+        $topSeries = $ranked(cat_query(['type' => 'series', 'limit' => 30, 'sort' => 'top'], $profile));
 
         // Lancamentos: filmes e series lancados nos ultimos 90 dias do ano vigente.
         // Independente de TMDB/TVmaze: TMDB (confianca >= 0.72) + data manual + indicador M3U.
@@ -477,7 +479,7 @@ function handle_catalog(string $action, string $method): void
             if ($i >= 6 && !$isAnimation) {
                 continue;
             }
-            $items = $cards(cat_query(['type' => 'movie', 'limit' => 20, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
+            $items = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
             if ($items) {
                 $categoryRows[] = ['id' => 'cat-movie-' . $cat['id'], 'title' => $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => $isAnimation, 'items' => $items];
             }
@@ -486,7 +488,7 @@ function handle_catalog(string $action, string $method): void
             if ($i >= 3) {
                 break;
             }
-            $items = $cards(cat_query(['type' => 'series', 'limit' => 20, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
+            $items = $cards(cat_query(['type' => 'series', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
             if ($items) {
                 $categoryRows[] = ['id' => 'cat-series-' . $cat['id'], 'title' => 'Séries: ' . $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => false, 'items' => $items];
             }
@@ -513,6 +515,47 @@ function handle_catalog(string $action, string $method): void
             $items = $cards(cat_query(['type' => 'live', 'limit' => 20, 'category_id' => $cat['id']], $profile));
             $add('live-' . $cat['id'], 'Ao vivo: ' . $cat['name'], $items, 'live', (int) $cat['id']);
         }
+
+        // Sem repeticao na home: cada titulo entra so na primeira linha em que
+        // aparece. Linhas que ficam sem itens saem da pagina, e as demais sao
+        // completadas pelos itens extras buscados acima.
+        $seen = [];
+        $unique = [];
+        foreach ($rows as $row) {
+            $items = [];
+            foreach ($row['items'] as $item) {
+                $id = (int) ($item['id'] ?? 0);
+                if ($id > 0 && isset($seen[$id])) {
+                    continue;
+                }
+                if ($id > 0) {
+                    $seen[$id] = true;
+                }
+                $items[] = $item;
+            }
+            // Toda linha fica com 20 itens no maximo.
+            if (count($items) > 20) {
+                $items = array_slice($items, 0, 20);
+            }
+            if ($row['kind'] === 'top10') {
+                foreach ($items as $i => &$it) {
+                    $it['rank'] = $i + 1;
+                }
+                unset($it);
+            }
+            // Linha vazia sai da pagina. Linha de catalogo com menos de 3 itens
+            // tambem sai, para nao ficar quase vazia; minhas listas continuam.
+            $personal = in_array($row['kind'], ['continue', 'mylist'], true);
+            $min = $row['kind'] === 'top10' ? 5 : 3;
+            if (!$personal && count($items) < $min) {
+                continue;
+            }
+            if (count($items) > 0) {
+                $row['items'] = $items;
+                $unique[] = $row;
+            }
+        }
+        $rows = $unique;
 
         Http::ok([
             'hero' => array_map(static fn ($c) => cat_row($c) + [

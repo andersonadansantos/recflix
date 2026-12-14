@@ -6,7 +6,7 @@ foreach (Db::all('SELECT k, v FROM settings') as $r) {
 }
 $company = trim((string) ($settings['privacy_company_name'] ?? '')) ?: 'RECFLIX';
 $appName = trim((string) ($settings['privacy_app_name'] ?? '')) ?: 'RECFLIX';
-$contactEmail = trim((string) ($settings['privacy_contact_email'] ?? '')) ?: 'contato@recflix.local';
+$contactEmail = trim((string) ($settings['privacy_contact_email'] ?? '')) ?: 'contato@recflix.com.br';
 $privacyEmail = trim((string) ($settings['privacy_privacy_email'] ?? '')) ?: $contactEmail;
 $address = trim((string) ($settings['privacy_address'] ?? ''));
 $publishedAt = trim((string) ($settings['privacy_published_at'] ?? ''));
@@ -21,7 +21,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo htmlspecialchars($appName, ENT_QUOTES, 'UTF-8'); ?> — Politica de Privacidade</title>
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/css/app.css?v=20261241">
+<link rel="stylesheet" href="assets/css/app.css?v=20261282">
 <style>
   .privacy-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .privacy-page h1 { font-size: 32px; margin: 0 0 8px; }
@@ -119,15 +119,27 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
     <li><strong>Mercado Pago:</strong> pagamentos realizados pelo site.</li>
     <li><strong>Google Play Billing:</strong> pagamentos realizados pelo aplicativo Android.</li>
     <li><strong>TMDB e TVmaze:</strong> consulta de metadados de filmes e series (o usuario nao envia dados pessoais a esses servicos; a plataforma consulta titulos).</li>
+    <li><strong>Google AdSense:</strong> exibicao de anuncios, com cookies de publicidade apenas quando o usuario aceita o aviso de cookies (ver item 6).</li>
     <li>Fornecedores de hospedagem, infraestrutura e logs, quando aplicavel.</li>
   </ul>
   <p>Nao vendemos dados pessoais. O compartilhamento ocorre apenas para as finalidades descritas.</p>
 
   <h2 id="cookies">6. Cookies, sessoes e tecnologias semelhantes</h2>
-  <p>O sistema utiliza cookies de sessao para manter o usuario autenticado e token CSRF para proteger operacoes sensiveis. Nao utilizamos cookies de rastreamento de terceiros alem dos necessarios ao funcionamento.</p>
+  <p>O sistema usa cookies proprios, necessarios ao funcionamento: cookie de sessao autenticada, token CSRF e preferencias de interface, como o modo TV. Sem esses cookies o login nao funciona.</p>
+  <p>Cookies de terceiros para publicidade so sao gravados quando o usuario aceita o aviso de cookies exibido no site. Se o usuario recusar, o site continua funcionando e nenhum script de anuncio e carregado.</p>
+  <h3>6.1 Cookies de publicidade do Google</h3>
+  <ul>
+    <li>Fornecedores, incluindo o Google, usam cookies para exibir anuncios com base em visitas anteriores do usuario a este e a outros sites.</li>
+    <li>O uso de cookies de publicidade permite ao Google e a seus parceiros exibir anuncios ao usuario com base na visita a este site e a outros sites da internet.</li>
+    <li>O usuario pode desativar a publicidade personalizada em <a href="https://www.google.com/settings/ads" rel="noopener nofollow" target="_blank">google.com/settings/ads</a> e as exclusoes de terceiros em <a href="https://www.aboutads.info/choices/" rel="noopener nofollow" target="_blank">aboutads.info/choices</a>.</li>
+    <li>O usuario pode limpar ou bloquear cookies no navegador. Bloquear cookies de publicidade nao impede o uso do site.</li>
+  </ul>
+  <p>Detalhes sobre o uso de cookies pelo Google: <a href="https://policies.google.com/technologies/ads" rel="noopener nofollow" target="_blank">policies.google.com/technologies/ads</a>.</p>
 
   <h2 id="publicidade">7. Publicidade</h2>
-  <p>Usuarios do plano gratuito podem visualizar anuncios antes da reproducao. Os anuncios podem incluir video e imagem, conforme configuracao do administrador. Fornecedores externos, como Google AdSense, podem ser utilizados quando configurados.</p>
+  <p>Usuarios do plano gratuito podem ver anuncios. Os anuncios vem do Google AdSense, quando configurado pelo administrador. O Google pode usar cookies e identificadores para escolher os anuncios, conforme o item 6.</p>
+  <p>Nao enviamos ao Google os dados pessoais de cadastro. O Google recebe dados tecnicos do navegador, como endereco IP, agente do usuario e pagina visitada.</p>
+  <p>Usuarios que recusam o aviso de cookies nao recebem anuncios e o script de anuncio nao e carregado.</p>
 
   <h2 id="seguranca">8. Armazenamento, protecao e seguranca</h2>
   <ul>
@@ -169,6 +181,9 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <footer class="footer" style="max-width:900px;margin:0 auto;padding:0 20px 40px">
   <span><?php echo htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8'); ?> — plataforma de conteudos autorizados.</span>
   <a href="./">Voltar ao site</a>
+  <a href="sobre">Sobre</a>
+  <a href="termos">Termos de uso</a>
+  <a href="contato">Contato</a>
   <a href="excluir-conta">Excluir conta</a>
 </footer>
 </body>

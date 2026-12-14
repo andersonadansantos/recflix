@@ -6,6 +6,9 @@ Options -Indexes
   RewriteEngine On
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
   RewriteRule ^politica-de-privacidade/?$ privacy.php [L,QSA]
+  RewriteRule ^sobre/?$ sobre.php [L,QSA]
+  RewriteRule ^contato/?$ contato.php [L,QSA]
+  RewriteRule ^termos/?$ termos.php [L,QSA]
   RewriteRule ^excluir-conta/?$ excluir-conta.php [L,QSA]
 </IfModule>
 # Paginas HTML sem extensao na URL (ex.: /admin em vez de /admin.html)
@@ -34,6 +37,10 @@ AddDefaultCharset UTF-8
   # CSS e JS levam ?v= na URL: podem ficar em cache por 1 ano.
   <FilesMatch "\.(css|js)$">
     Header set Cache-Control "public, max-age=31536000"
+  </FilesMatch>
+  # O service worker precisa ser revalidado sempre, senao a atualizacao do site nao chega.
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   <FilesMatch "\.(png|jpe?g|webp|ico|svg|woff2)$">
     Header set Cache-Control "public, max-age=2592000"

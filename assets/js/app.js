@@ -116,6 +116,8 @@ const App = (() => {
       if (params.get('reset')) State.resetToken = params.get('reset');
       await refreshSession();
       await loadAds();
+      // Pede o aceite so quando existe anuncio configurado e ainda nao ha escolha.
+      if (!State.ads && State.adsConfig && adConsent() === '') showConsentBar();
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
@@ -128,14 +130,45 @@ const App = (() => {
     }
   }
 
+  /* ================= Consentimento de anuncios ================= */
+  const CONSENT_KEY = 'recflix-ad-consent';
+
+  function adConsent() {
+    try { return localStorage.getItem(CONSENT_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function saveAdConsent(value) {
+    try { localStorage.setItem(CONSENT_KEY, value); } catch (e) { /* ignora */ }
+    const bar = document.querySelector('.consent-bar');
+    if (bar) bar.remove();
+  }
+
+  function showConsentBar() {
+    if (document.querySelector('.consent-bar')) return;
+    const refuse = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Recusar' });
+    const accept = el('button', { class: 'btn btn-primary', type: 'button', text: 'Aceitar' });
+    const bar = el('div', { class: 'consent-bar', role: 'dialog', 'aria-label': 'Consentimento de cookies de publicidade' },
+      el('p', {}, 'Usamos cookies proprios para manter sua sessao. Com o seu aceite, o Google AdSense usa cookies para mostrar anuncios. Voce pode recusar e continuar usando o site. Detalhes na ',
+        el('a', { href: 'politica-de-privacidade', text: 'Politica de Privacidade' }), '.'),
+      el('div', { class: 'consent-actions' }, refuse, accept));
+    refuse.addEventListener('click', () => saveAdConsent('refused'));
+    accept.addEventListener('click', () => {
+      saveAdConsent('accepted');
+      loadAds().then(() => route()).catch(() => {});
+    });
+    document.body.appendChild(bar);
+  }
+
   /* ================= Anuncios (Google AdSense) ================= */
   async function loadAds() {
     try {
       const cfg = await API.get('ads/config');
-      State.ads = cfg && cfg.enabled ? cfg : null;
+      State.adsConfig = cfg && cfg.enabled ? cfg : null;
     } catch (e) {
-      State.ads = null;
+      State.adsConfig = null;
     }
+    // Sem aceite do aviso de cookies nenhum script de anuncio e carregado.
+    State.ads = adConsent() === 'accepted' ? State.adsConfig : null;
     if (!State.ads) return;
     if (State.ads.client_id && !document.getElementById('adsbygoogle-js')) {
       const s = document.createElement('script');
@@ -145,7 +178,10 @@ const App = (() => {
       s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(State.ads.client_id);
       document.head.appendChild(s);
     }
-    if (State.ads.auto_code) injectAdMarkup(null, State.ads.auto_code);
+    if (State.ads.auto_code && !State.adsAutoLoaded) {
+      State.adsAutoLoaded = true;
+      injectAdMarkup(null, State.ads.auto_code);
+    }
   }
 
   /** Insere o HTML do bloco de anuncio e executa os scripts do codigo colado no painel. */
@@ -158,6 +194,8 @@ const App = (() => {
     if (holder) holder.innerHTML = tmp.innerHTML;
     const alreadyPushes = scripts.some((s) => /adsbygoogle/i.test(s.text || ''));
     scripts.forEach((old) => {
+      // O carregador do AdSense ja e criado em loadAds(): nao carrega de novo.
+      if (/adsbygoogle\.js/i.test(old.src || '')) return;
       const s = document.createElement('script');
       Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
       s.text = old.text || '';
@@ -305,25 +343,33 @@ const App = (() => {
 
   const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
-  function googleAuthBlock(error, onSuccess) {
+  function googleAuthBlock(error, onSuccess, mode) {
     const wrap = el('div', { class: 'google-auth' });
+    const box = el('div', { class: 'google-auth-wrap' });
     const slot = el('div', { class: 'google-slot' });
-    wrap.appendChild(slot);
+    const label = mode === 'register' ? 'Cadastrar com o Google' : 'Continuar com o Google';
+    // Botao desenhado pelo site. Quando o botao oficial do Google carrega, ele
+    // fica invisivel por cima deste, para o clique abrir o login real.
+    const btn = el('button', { class: 'google-btn', type: 'button', tabindex: '-1', 'aria-hidden': 'true' },
+      el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
+      el('span', { class: 'google-btn-label', text: label }));
+    box.appendChild(btn);
+    wrap.appendChild(box);
     const fail = (msg) => {
       if (!error) { toast(msg, 'error'); return; }
       error.textContent = msg;
       error.classList.add('show');
     };
-    const plainButton = (message) => el('button', {
-      class: 'google-btn',
-      type: 'button',
-      'aria-label': 'Entrar com Google',
-      onclick: () => fail(message),
-    },
-      el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
-      el('span', { class: 'google-btn-label', text: 'Entrar com Google' }));
+    // Torna o botao do site clicavel quando o botao do Google nao esta por cima.
+    const makeClickable = (handler) => {
+      slot.remove();
+      btn.removeAttribute('aria-hidden');
+      btn.tabIndex = 0;
+      btn.setAttribute('aria-label', label);
+      btn.onclick = handler;
+    };
     if (!State.googleLogin) {
-      slot.appendChild(plainButton('Login com Google nao configurado. Avise o administrador.'));
+      makeClickable(() => fail('Login com Google nao configurado. Avise o administrador.'));
       return wrap;
     }
     const handle = async (response) => {
@@ -342,34 +388,27 @@ const App = (() => {
         fail(err.message);
       }
     };
-    const promptButton = () => el('button', {
-      class: 'google-btn',
-      type: 'button',
-      'aria-label': 'Entrar com Google',
-      onclick: () => {
-        const g = window.google && window.google.accounts && window.google.accounts.id;
-        if (!g) {
-          fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
-          return;
-        }
-        try {
-          g.prompt();
-        } catch (e) {
-          fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
-        }
-      },
-    },
-      el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
-      el('span', { class: 'google-btn-label', text: 'Entrar com Google' }));
+    const tryPrompt = () => {
+      const g = window.google && window.google.accounts && window.google.accounts.id;
+      if (!g) {
+        fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
+        return;
+      }
+      try {
+        g.prompt();
+      } catch (e) {
+        fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
+      }
+    };
     // Alguns navegadores bloqueiam o iframe oficial do Google (origem nao autorizada,
-    // cookies de terceiros). Nesse caso mostramos um botao proprio que abre o One Tap.
+    // cookies de terceiros). Nesse caso o botao do site abre o One Tap.
     const ensureVisible = () => {
       if (!slot.isConnected || slot.childElementCount > 0) return;
-      slot.appendChild(promptButton());
+      makeClickable(tryPrompt);
     };
     loadGoogleScript().then((ok) => {
-      if (!ok || !slot.isConnected) {
-        if (slot.isConnected) slot.appendChild(plainButton('Nao foi possivel carregar o login do Google. Verifique sua conexao.'));
+      if (!ok || !box.isConnected) {
+        if (box.isConnected) makeClickable(() => fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.'));
         return;
       }
       try {
@@ -379,18 +418,28 @@ const App = (() => {
           auto_select: false,
           cancel_on_tap_outside: true,
         });
+        box.appendChild(slot);
         window.google.accounts.id.renderButton(slot, {
           type: 'standard',
           theme: 'outline',
           size: 'large',
-          text: 'continue_with',
+          text: mode === 'register' ? 'signup_with' : 'continue_with',
           shape: 'pill',
           logo_alignment: 'left',
-          width: Math.min(300, Math.max(210, Math.round(slot.clientWidth || 300))),
+          width: Math.min(400, Math.max(240, Math.round(box.clientWidth || 300))),
         });
+        // O botao do site pega a altura do botao oficial, para o clique cair nele.
+        const syncHeight = () => {
+          const real = slot.querySelector('[role="button"]') || slot.firstElementChild;
+          if (!real) return;
+          const h = Math.round(real.getBoundingClientRect().height);
+          if (h > 0) btn.style.height = h + 'px';
+        };
+        requestAnimationFrame(syncHeight);
+        setTimeout(syncHeight, 600);
         setTimeout(ensureVisible, 1800);
       } catch (e) {
-        slot.appendChild(promptButton());
+        makeClickable(tryPrompt);
       }
     });
     return wrap;
@@ -474,7 +523,7 @@ const App = (() => {
     const card = el('div', { class: 'auth-card' },
       el('h1', { text: 'Entrar' }),
       el('p', { class: 'sub', text: 'Acesse seu catálogo, favoritos e canais ao vivo.' }),
-      googleAuthBlock(error),
+      googleAuthBlock(error, null, 'login'),
       authDivider(),
       form,
       el('div', { class: 'auth-links' },
@@ -534,7 +583,7 @@ const App = (() => {
     const card = el('div', { class: 'auth-card' },
       el('h1', { text: 'Criar conta' }),
       el('p', { class: 'sub', text: 'Crie sua conta e seus perfis de streaming.' }),
-      googleAuthBlock(error),
+      googleAuthBlock(error, null, 'register'),
       authDivider(),
       form,
       el('div', { class: 'auth-links' },
@@ -1082,6 +1131,10 @@ const App = (() => {
       el('span', { text: `${State.siteName} — plataforma de conteudos autorizados.` }),
       el('a', { href: '#/account', text: 'Minha conta' }),
       el('a', { href: '#/history', text: 'Historico' }),
+      el('a', { href: 'sobre', text: 'Sobre' }),
+      el('a', { href: 'termos', text: 'Termos' }),
+      el('a', { href: 'contato', text: 'Contato' }),
+      el('a', { href: 'politica-de-privacidade', text: 'Privacidade' }),
       el('button', { class: 'footer-tv', type: 'button', text: State.tvMode ? 'Sair do modo TV' : 'Modo TV', onclick: () => setTvMode(!State.tvMode) }),
       el('span', { style: 'margin-left:auto', text: 'Use apenas fontes com autorizacao de distribuicao.' }),
     );
