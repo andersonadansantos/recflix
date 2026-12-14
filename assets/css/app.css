@@ -349,13 +349,13 @@ button { cursor: pointer; }
 .hero-dots button.active { background: #fff; width: 34px; }
 
 .streaming-logos {
-  display: flex; gap: 26px; align-items: center; justify-content: space-between;
+  display: flex; gap: 16px; align-items: center; justify-content: space-between;
   overflow-x: auto; scroll-behavior: smooth; padding: 18px 0 12px;
   width: 100%; scrollbar-width: none; -ms-overflow-style: none;
 }
 .streaming-logos::-webkit-scrollbar { display: none; }
 .streaming-logos img {
-  max-width: 250px; height: auto; flex: 0 0 auto;
+  max-width: 200px; height: auto; flex: 0 0 auto;
   opacity: 1;
   transition: opacity .2s ease, transform .2s ease;
 }

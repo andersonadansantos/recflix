@@ -21,7 +21,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo htmlspecialchars($appName, ENT_QUOTES, 'UTF-8'); ?> — Politica de Privacidade</title>
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/css/app.css?v=20261295">
+<link rel="stylesheet" href="assets/css/app.css?v=20261296">
 <style>
   .privacy-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .privacy-page h1 { font-size: 32px; margin: 0 0 8px; }
