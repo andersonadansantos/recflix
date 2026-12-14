@@ -219,7 +219,7 @@ const App = (() => {
   }
 
   /** Trata a volta do login com Google (?g=1, ?g_created=1, ?g_error=...). */
-  function handleGoogleReturn() {
+  async function handleGoogleReturn() {
     const params = new URLSearchParams(location.search);
     const error = params.get('g_error');
     const created = params.get('g_created') === '1';
@@ -234,22 +234,21 @@ const App = (() => {
       renderLogin();
       return true;
     }
+    if (!State.profile && State.profiles && State.profiles.length) {
+      try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
+    }
     let backTo = '';
     try {
       backTo = sessionStorage.getItem('recflix-google-back') || '';
       sessionStorage.removeItem('recflix-google-back');
     } catch (e) { backTo = ''; }
     toast(created ? 'Conta criada com o Google.' : 'Bem-vindo!');
-    if (!State.profile) {
-      renderProfiles();
-      return true;
-    }
     go(backTo && backTo.startsWith('#/') ? backTo.slice(1) : '/home');
     return true;
   }
 
   /** Trata a volta do login com Facebook (?fb=1, ?fb_created=1, ?fb_error=...). */
-  function handleFacebookReturn() {
+  async function handleFacebookReturn() {
     const params = new URLSearchParams(location.search);
     const error = params.get('fb_error');
     const created = params.get('fb_created') === '1';
@@ -269,11 +268,10 @@ const App = (() => {
       backTo = sessionStorage.getItem(FB_BACK_KEY) || '';
       sessionStorage.removeItem(FB_BACK_KEY);
     } catch (e) { backTo = ''; }
-    toast(created ? 'Conta criada com o Facebook.' : 'Bem-vindo!');
-    if (!State.profile) {
-      renderProfiles();
-      return true;
+    if (!State.profile && State.profiles && State.profiles.length) {
+      try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
     }
+    toast(created ? 'Conta criada com o Facebook.' : 'Bem-vindo!');
     go(backTo && backTo.startsWith('#/') ? backTo.slice(1) : '/home');
     return true;
   }
@@ -430,8 +428,11 @@ const App = (() => {
         const res = await API.post('auth/google', { credential: response.credential });
         await refreshSession();
         State.resetToken = null;
+        if (!State.profile && State.profiles && State.profiles.length) {
+          try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
+        }
         if (res && res.created) toast('Conta criada com o Google.');
-        if (State.profile) go('/home'); else renderProfiles();
+        go('/home');
       } catch (err) {
         fail(err.message);
       }
@@ -501,8 +502,11 @@ const App = (() => {
     API.post('auth/facebook/token', { access_token: auth.accessToken })
       .then(async (res) => {
         await refreshSession();
+        if (!State.profile && State.profiles && State.profiles.length) {
+          try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
+        }
         if (res && res.created) toast('Conta criada com o Facebook.');
-        if (!State.profile) renderProfiles(); else route();
+        go('/home');
       })
       .catch(() => { /* sem login automatico */ });
   }
