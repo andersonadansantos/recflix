@@ -21,7 +21,7 @@ if ($action === '' || !preg_match('#^[a-z0-9_/:-]+$#', $action)) {
 }
 
 // CSRF obrigatorio para POST, exceto rotas publicas de autenticacao.
-$csrfExempt = ['auth/login', 'auth/register', 'auth/forgot', 'auth/reset', 'auth/request-deletion', 'auth/confirm-deletion', 'webhook/mercadopago', 'webhook/googleplay'];
+$csrfExempt = ['auth/login', 'auth/register', 'auth/forgot', 'auth/reset', 'auth/facebook/token', 'auth/request-deletion', 'auth/confirm-deletion', 'webhook/mercadopago', 'webhook/googleplay'];
 if ($method === 'POST' && !in_array($action, $csrfExempt, true)) {
     Http::checkCsrf();
 }

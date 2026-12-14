@@ -2,6 +2,50 @@
 
 const AVATARS = ['red', 'blue', 'green', 'purple', 'gold', 'teal', 'pink', 'slate'];
 
+/**
+ * Carrega ou cria o usuario a partir do perfil do Facebook.
+ * Usado pelo retorno do OAuth e pela verificacao de status do SDK.
+ *
+ * @return array{user:array,created:bool}
+ */
+function facebook_user_from_profile(array $info): array
+{
+    $email = Auth::validateEmail($info['email']);
+    Auth::throttleCheck($email);
+    $user = Db::one('SELECT * FROM users WHERE email = ?', [$email]);
+    if ($user) {
+        if ($user['status'] !== 'active') {
+            throw new RuntimeException('Conta bloqueada. Fale com o administrador.');
+        }
+        return ['user' => $user, 'created' => false];
+    }
+
+    $version = (string) (Db::val('SELECT v FROM settings WHERE k = ?', ['privacy_version']) ?: '1.0');
+    $name = trim((string) ($info['name'] ?? ''));
+    if ($name === '') {
+        $name = (string) strstr($email, '@', true);
+    }
+    $id = Db::insert('users', [
+        'name' => mb_substr($name, 0, 120),
+        'email' => $email,
+        'password_hash' => Auth::hash(bin2hex(random_bytes(24))),
+        'role' => 'user',
+        'status' => 'active',
+        'privacy_accepted_at' => date('Y-m-d H:i:s'),
+        'privacy_version' => $version,
+    ]);
+    Db::insert('profiles', ['user_id' => $id, 'name' => 'Principal', 'avatar' => 'red']);
+    Db::insert('privacy_acceptances', [
+        'user_id' => $id,
+        'policy_version' => $version,
+        'accepted_at' => date('Y-m-d H:i:s'),
+        'ip' => Http::clientIp(),
+        'user_agent' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+        'source' => 'facebook',
+    ]);
+    return ['user' => Db::one('SELECT * FROM users WHERE id = ?', [$id]), 'created' => true];
+}
+
 function handle_auth(string $action, string $method): void
 {
     $body = $method === 'POST' ? Http::body() : [];
@@ -84,45 +128,40 @@ function handle_auth(string $action, string $method): void
             $back($e->getMessage());
         }
 
-        $user = Db::one('SELECT * FROM users WHERE email = ?', [$email]);
-        if ($user) {
-            if ($user['status'] !== 'active') {
-                $back('Conta bloqueada. Fale com o administrador.');
-            }
-            Auth::recordAttempt($email, true);
-            Auth::login($user);
-            header('Location: ' . $base . '/?fb=1', true, 302);
-            exit;
+        try {
+            $result = facebook_user_from_profile($info);
+        } catch (Throwable $e) {
+            $back($e->getMessage());
         }
-
-        $version = (string) (Db::val('SELECT v FROM settings WHERE k = ?', ['privacy_version']) ?: '1.0');
-        $name = trim($info['name']);
-        if ($name === '') {
-            $name = (string) strstr($email, '@', true);
-        }
-        $id = Db::insert('users', [
-            'name' => mb_substr($name, 0, 120),
-            'email' => $email,
-            'password_hash' => Auth::hash(bin2hex(random_bytes(24))),
-            'role' => 'user',
-            'status' => 'active',
-            'privacy_accepted_at' => date('Y-m-d H:i:s'),
-            'privacy_version' => $version,
-        ]);
-        Db::insert('profiles', ['user_id' => $id, 'name' => 'Principal', 'avatar' => 'red']);
-        Db::insert('privacy_acceptances', [
-            'user_id' => $id,
-            'policy_version' => $version,
-            'accepted_at' => date('Y-m-d H:i:s'),
-            'ip' => Http::clientIp(),
-            'user_agent' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
-            'source' => 'facebook',
-        ]);
-        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
-        Auth::recordAttempt($email, true);
-        Auth::login($user);
-        header('Location: ' . $base . '/?fb_created=1', true, 302);
+        Auth::recordAttempt($result['user']['email'], true);
+        Auth::login($result['user']);
+        header('Location: ' . $base . ($result['created'] ? '/?fb_created=1' : '/?fb=1'), true, 302);
         exit;
+    }
+
+    // Login pelo token do SDK do Facebook (FB.getLoginStatus).
+    if ($action === 'auth/facebook/token') {
+        if (!FacebookAuth::enabled()) {
+            Http::fail('Login com Facebook nao configurado. Avise o administrador.', 400, 'facebook');
+        }
+        $token = trim((string) Http::input($body, 'access_token', ''));
+        if ($token === '' || strlen($token) > 500) {
+            Http::fail('Token do Facebook ausente.', 422, 'validation');
+        }
+        try {
+            $info = FacebookAuth::fetchProfile($token);
+            $result = facebook_user_from_profile($info);
+        } catch (Throwable $e) {
+            Http::fail($e->getMessage(), 400, 'facebook');
+        }
+        Auth::recordAttempt($result['user']['email'], true);
+        Auth::login($result['user']);
+        Http::ok([
+            'created' => $result['created'],
+            'csrf' => Http::csrfToken(),
+            'role' => $result['user']['role'],
+        ]);
+        return;
     }
 
     if ($action === 'auth/login') {

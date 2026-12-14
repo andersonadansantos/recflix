@@ -476,6 +476,7 @@ const App = (() => {
 
   /* ================= Login com Facebook ================= */
   const FB_BACK_KEY = 'recflix-fb-back';
+  const FB_LOGOUT_KEY = 'recflix-fb-logout';
 
   const FACEBOOK_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#1877F2" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>';
 
@@ -492,6 +493,7 @@ const App = (() => {
       });
       // eslint-disable-next-line no-undef
       FB.AppEvents.logPageView();
+      fbLoginStatusCheck();
     };
     const js = document.createElement('script');
     js.id = 'facebook-jssdk';
@@ -500,6 +502,34 @@ const App = (() => {
     const first = document.getElementsByTagName('script')[0];
     if (first && first.parentNode) first.parentNode.insertBefore(js, first);
     else document.head.appendChild(js);
+  }
+
+  /**
+   * Verifica o status do login no Facebook (FB.getLoginStatus).
+   * Se o navegador ja tem uma sessao conectada, faz o login no site com o token.
+   */
+  function fbLoginStatusCheck() {
+    if (typeof FB === 'undefined' || !State.facebookAppId || State.user) return;
+    try {
+      if (sessionStorage.getItem(FB_LOGOUT_KEY) === '1') return;
+    } catch (e) { /* ignora */ }
+    // eslint-disable-next-line no-undef
+    FB.getLoginStatus(function (response) {
+      fbStatusCallback(response);
+    });
+  }
+
+  function fbStatusCallback(response) {
+    if (!response || response.status !== 'connected' || State.user) return;
+    const auth = response.authResponse || {};
+    if (!auth.accessToken) return;
+    API.post('auth/facebook/token', { access_token: auth.accessToken })
+      .then(async (res) => {
+        await refreshSession();
+        if (res && res.created) toast('Conta criada com o Facebook.');
+        if (!State.profile) renderProfiles(); else route();
+      })
+      .catch(() => { /* sem login automatico */ });
   }
 
   /** Botao "Continuar com o Facebook". O login acontece no servidor (OAuth). */
@@ -520,7 +550,10 @@ const App = (() => {
       btn.disabled = true;
       btn.classList.add('is-loading');
       // Guarda a tela atual para voltar depois do login no Facebook.
-      try { sessionStorage.setItem(FB_BACK_KEY, location.hash || '#/home'); } catch (e) { /* ignora */ }
+      try {
+        sessionStorage.setItem(FB_BACK_KEY, location.hash || '#/home');
+        sessionStorage.removeItem(FB_LOGOUT_KEY);
+      } catch (e) { /* ignora */ }
       const base = location.pathname.replace(/index\.html$/i, '');
       location.href = base + 'auth/facebook/start?mode=' + (mode === 'register' ? 'register' : 'login');
     });
@@ -893,6 +926,8 @@ const App = (() => {
 
   async function logout() {
     try { await API.post('auth/logout'); } catch (e) { /* ignore */ }
+    // Impede o login automatico pelo Facebook logo depois de sair.
+    try { sessionStorage.setItem(FB_LOGOUT_KEY, '1'); } catch (e) { /* ignora */ }
     State.user = null;
     State.profile = null;
     State.profiles = [];
