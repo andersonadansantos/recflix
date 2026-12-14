@@ -356,10 +356,10 @@ button { cursor: pointer; }
 .streaming-logos::-webkit-scrollbar { display: none; }
 .streaming-logos img {
   height: 30px; width: auto; flex: 0 0 auto;
-  opacity: .65; filter: grayscale(1) brightness(1.7);
-  transition: opacity .2s ease, filter .2s ease;
+  opacity: 1;
+  transition: opacity .2s ease, transform .2s ease;
 }
-.streaming-logos img:hover { opacity: 1; filter: none; }
+.streaming-logos img:hover { transform: scale(1.08); }
 
 /* ---------- Linhas / carrosseis ---------- */
 .rows { position: relative; z-index: 3; margin-top: -4vh; }
