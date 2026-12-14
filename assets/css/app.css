@@ -168,8 +168,8 @@ button { cursor: pointer; }
 /* Botao Entrar com Google */
 .google-auth { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin: 2px 0 18px; }
 .google-auth-wrap { position: relative; width: 100%; }
-/* Botao oficial do Google: invisivel por cima do botao do site. */
-.google-slot { position: absolute; left: 0; top: 0; width: 100%; z-index: 2; opacity: 0; }
+/* Botao oficial do Google: visivel, no lugar do botao do site. */
+.google-slot { width: 100%; }
 .google-slot iframe { border: 0; display: block; }
 
 /* Verificacao Cloudflare Turnstile */

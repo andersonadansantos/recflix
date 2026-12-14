@@ -377,8 +377,8 @@ const App = (() => {
     const box = el('div', { class: 'google-auth-wrap' });
     const slot = el('div', { class: 'google-slot' });
     const label = mode === 'register' ? 'Cadastrar com o Google' : 'Continuar com o Google';
-    // Botao desenhado pelo site. Quando o botao oficial do Google carrega, ele
-    // fica invisivel por cima deste, para o clique abrir o login real.
+    // Botao desenhado pelo site. Ele aparece primeiro e sai da tela quando o
+    // botao oficial do Google carrega, para o clique cair sempre no botao real.
     const btn = el('button', { class: 'google-btn', type: 'button', tabindex: '-1', 'aria-hidden': 'true' },
       el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
       el('span', { class: 'google-btn-label', text: label }));
@@ -429,10 +429,16 @@ const App = (() => {
         fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
       }
     };
-    // Alguns navegadores bloqueiam o iframe oficial do Google (origem nao autorizada,
-    // cookies de terceiros). Nesse caso o botao do site abre o One Tap.
+    // Se o botao oficial nao aparecer (script bloqueado, extensao, rede),
+    // o botao do site continua visivel e abre o One Tap do Google.
     const ensureVisible = () => {
-      if (!slot.isConnected || slot.childElementCount > 0) return;
+      if (!box.isConnected) return;
+      const rendered = slot.isConnected && slot.childElementCount > 0;
+      if (rendered) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = '';
       makeClickable(tryPrompt);
     };
     loadGoogleScript().then((ok) => {
@@ -446,6 +452,9 @@ const App = (() => {
           callback: handle,
           auto_select: false,
           cancel_on_tap_outside: true,
+          // FedCM: fluxo atual do Google, sem depender de cookies de terceiros.
+          use_fedcm_for_button: true,
+          use_fedcm_for_prompt: true,
         });
         box.appendChild(slot);
         window.google.accounts.id.renderButton(slot, {
@@ -457,15 +466,7 @@ const App = (() => {
           logo_alignment: 'left',
           width: Math.min(400, Math.max(240, Math.round(box.clientWidth || 300))),
         });
-        // O botao do site pega a altura do botao oficial, para o clique cair nele.
-        const syncHeight = () => {
-          const real = slot.querySelector('[role="button"]') || slot.firstElementChild;
-          if (!real) return;
-          const h = Math.round(real.getBoundingClientRect().height);
-          if (h > 0) btn.style.height = h + 'px';
-        };
-        requestAnimationFrame(syncHeight);
-        setTimeout(syncHeight, 600);
+        ensureVisible();
         setTimeout(ensureVisible, 1800);
       } catch (e) {
         makeClickable(tryPrompt);
