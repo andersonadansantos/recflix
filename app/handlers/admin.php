@@ -967,8 +967,8 @@ function handle_admin(string $action, string $method): void
                 if ($key === 'facebook_app_secret' && trim($value) === '') {
                     continue;
                 }
-                if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9]{10,80}$/', $value)) {
-                    Http::fail('O Client ID da Trakt deve ter apenas letras e numeros.', 422, 'validation');
+                if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9_-]{10,80}$/', $value)) {
+                    Http::fail('O Client ID da Trakt deve ter apenas letras, numeros, hifen e sublinhado.', 422, 'validation');
                 }
                 if ($key === 'trakt_cache_minutes') {
                     $value = (string) max(5, min(1440, (int) $value));

@@ -343,49 +343,89 @@ function cat_traktHero(?array $profile): array
     if (!$trending) {
         return [];
     }
-    $byKey = [];
+    $byTmdb = [];
+    $byName = [];
     foreach ($trending as $pos => $item) {
         $tmdbId = (int) ($item['tmdb_id'] ?? 0);
-        if ($tmdbId <= 0) {
-            continue;
+        if ($tmdbId > 0) {
+            $key = $item['type'] . ':' . $tmdbId;
+            if (!isset($byTmdb[$key])) {
+                $byTmdb[$key] = ['pos' => $pos, 'item' => $item];
+            }
         }
-        $key = $item['type'] . ':' . $tmdbId;
-        if (!isset($byKey[$key])) {
-            $byKey[$key] = ['pos' => $pos, 'item' => $item];
+        $norm = M3U::normalize((string) ($item['title'] ?? ''));
+        if ($norm !== '') {
+            $key = $item['type'] . ':' . $norm;
+            if (!isset($byName[$key])) {
+                $byName[$key] = ['pos' => $pos, 'item' => $item];
+            }
         }
     }
-    if (!$byKey) {
+    if (!$byTmdb && !$byName) {
         return [];
     }
+
+    [$kidsSql, $kidsParams] = cat_kidsFilter($profile);
+    $base = "SELECT c.* FROM contents c WHERE c.status = 'active' AND c.is_adult = 0 AND c.type IN ('movie','series')
+           AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%'";
+    $picked = [];
+    $seen = [];
+
+    // 1) Vinculo pelo ID do TMDB (mais confiavel).
     $ids = [];
-    foreach ($byKey as $key => $_) {
+    foreach ($byTmdb as $key => $_) {
         $parts = explode(':', (string) $key);
         $ids[] = (int) end($parts);
     }
     $ids = array_values(array_unique(array_filter($ids)));
-    if (!$ids) {
-        return [];
-    }
-    [$kidsSql, $kidsParams] = cat_kidsFilter($profile);
-    $ph = implode(',', array_fill(0, count($ids), '?'));
-    $rows = Db::all(
-        "SELECT c.* FROM contents c
-         WHERE c.status = 'active' AND c.is_adult = 0 AND c.type IN ('movie','series')
-           AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%'
-           AND c.tmdb_id IN ($ph) $kidsSql",
-        array_merge($ids, $kidsParams)
-    );
-    $picked = [];
-    $seen = [];
-    foreach ($rows as $row) {
-        $key = $row['type'] . ':' . (int) $row['tmdb_id'];
-        if (!isset($byKey[$key]) || isset($seen[(int) $row['id']])) {
-            continue;
+    if ($ids) {
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        foreach (Db::all("$base AND c.tmdb_id IN ($ph) $kidsSql", array_merge($ids, $kidsParams)) as $row) {
+            $key = $row['type'] . ':' . (int) $row['tmdb_id'];
+            if (!isset($byTmdb[$key]) || isset($seen[(int) $row['id']])) {
+                continue;
+            }
+            $seen[(int) $row['id']] = true;
+            $row['_pos'] = $byTmdb[$key]['pos'];
+            $row['_trakt'] = $byTmdb[$key]['item'];
+            $picked[] = $row;
         }
-        $seen[(int) $row['id']] = true;
-        $row['_pos'] = $byKey[$key]['pos'];
-        $row['_trakt'] = $byKey[$key]['item'];
-        $picked[] = $row;
+    }
+
+    // 2) Vinculo pelo nome normalizado, quando o catalogo nao tem o ID do TMDB.
+    if (count($picked) < 10 && $byName) {
+        $names = [];
+        foreach ($byName as $key => $_) {
+            $parts = explode(':', (string) $key, 2);
+            if (isset($parts[1]) && $parts[1] !== '') {
+                $names[] = $parts[1];
+            }
+        }
+        $names = array_values(array_unique($names));
+        if ($names) {
+            $ph = implode(',', array_fill(0, count($names), '?'));
+            foreach (Db::all("$base AND c.normalized IN ($ph) $kidsSql", array_merge($names, $kidsParams)) as $row) {
+                $id = (int) $row['id'];
+                if (isset($seen[$id])) {
+                    continue;
+                }
+                $key = $row['type'] . ':' . (string) $row['normalized'];
+                if (!isset($byName[$key])) {
+                    continue;
+                }
+                $item = $byName[$key]['item'];
+                // Ano muito diferente indica outro titulo.
+                $year = $row['year'] !== null ? (int) $row['year'] : 0;
+                $traktYear = (int) ($item['year'] ?? 0);
+                if ($year > 0 && $traktYear > 0 && abs($year - $traktYear) > 1) {
+                    continue;
+                }
+                $seen[$id] = true;
+                $row['_pos'] = $byName[$key]['pos'];
+                $row['_trakt'] = $item;
+                $picked[] = $row;
+            }
+        }
     }
     if (!$picked) {
         return [];
