@@ -73,6 +73,9 @@ class MercadoPago
         }
         $ch = curl_init($url);
         $headers = ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $token];
+        if (in_array(strtoupper($method), ['POST', 'PUT'], true)) {
+            $headers[] = 'X-Idempotency-Key: ' . bin2hex(random_bytes(16));
+        }
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
@@ -196,26 +199,26 @@ class MercadoPago
      * Cria um pagamento Pix para um plano.
      * Retorna qr_code (copia e cola), qr_code_base64 (imagem) e o id do pagamento no MP.
      */
-    public static function createPixPayment(array $plan, array $user, int $paymentId, string $webhookUrl, string $cpf): array
+    public static function createPixPayment(array $plan, array $user, int $paymentId, string $webhookUrl, string $cpf = ''): array
     {
         $cpfDigits = preg_replace('/\D/', '', $cpf);
-        if (strlen($cpfDigits) !== 11) {
-            throw new RuntimeException('CPF invalido. Informe 11 digitos.');
-        }
         $price = (float) $plan['price'];
         $title = (string) $plan['name'];
+        $payer = [
+            'email' => (string) $user['email'],
+            'first_name' => (string) $user['name'],
+        ];
+        if (strlen($cpfDigits) === 11) {
+            $payer['identification'] = [
+                'type' => 'CPF',
+                'number' => $cpfDigits,
+            ];
+        }
         $body = [
             'transaction_amount' => $price,
             'description' => 'RECFLIX - ' . $title,
             'payment_method_id' => 'pix',
-            'payer' => [
-                'email' => (string) $user['email'],
-                'first_name' => (string) $user['name'],
-                'identification' => [
-                    'type' => 'CPF',
-                    'number' => $cpfDigits,
-                ],
-            ],
+            'payer' => $payer,
             'external_reference' => (string) $paymentId,
         ];
         if ($webhookUrl !== '') {

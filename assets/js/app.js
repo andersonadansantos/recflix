@@ -1102,9 +1102,7 @@ const App = (() => {
           loadingButton(b, true, 'Enviando...');
           try {
             if (plan.price > 0) {
-              const cpf = prompt('Informe seu CPF (somente numeros, 11 digitos):');
-              if (!cpf) { loadingButton(b, false); return; }
-              const res = await API.post('subscription/pix', { plan_id: plan.id, cpf: cpf });
+              const res = await API.post('subscription/pix', { plan_id: plan.id });
               openPixModal(res, plan, b);
             } else {
               const res = await API.post('subscription/request', { plan_id: plan.id });
@@ -1130,7 +1128,6 @@ const App = (() => {
     if (imgSrc) {
       body.appendChild(el('img', { src: imgSrc, alt: 'QR Code Pix', style: 'width:220px;height:220px;border-radius:8px;background:#fff;padding:8px' }));
     }
-    body.appendChild(el('p', { style: 'text-align:center;margin:0', text: `Valor: ${money(res.amount || plan.price)} — ${plan.name}` }));
     const codeInput = el('input', { class: 'input', type: 'text', value: res.qr_code || '', readonly: true, style: 'font-size:12px' });
     const copyBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Copiar codigo' });
     copyBtn.addEventListener('click', async () => {
@@ -1142,6 +1139,7 @@ const App = (() => {
       }
     });
     body.appendChild(el('div', { style: 'display:flex;gap:8px;width:100%' }, codeInput, copyBtn));
+    body.appendChild(el('p', { style: 'text-align:center;margin:0', text: `Valor: ${money(res.amount || plan.price)} — ${plan.name}` }));
     body.appendChild(el('p', { class: 'form-help', style: 'text-align:center', text: 'Abra o app do seu banco, escolha Pix e escaneie o QR Code ou cole o codigo. A assinatura sera liberada apos a confirmacao.' }));
 
     let poll = null;
