@@ -496,7 +496,7 @@ const App = (() => {
       // Guarda a tela atual para voltar depois do login no Facebook.
       try { sessionStorage.setItem(FB_BACK_KEY, location.hash || '#/home'); } catch (e) { /* ignora */ }
       const base = location.pathname.replace(/index\.html$/i, '');
-      location.href = base + 'api.php?action=auth/facebook/start&mode=' + (mode === 'register' ? 'register' : 'login');
+      location.href = base + 'auth/facebook/start?mode=' + (mode === 'register' ? 'register' : 'login');
     });
     wrap.appendChild(btn);
     return wrap;

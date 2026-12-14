@@ -47,7 +47,7 @@ class FacebookAuth
     /** URL de retorno. Deve ser identica a cadastrada no app do Facebook. */
     public static function redirectUri(): string
     {
-        return self::siteBase() . '/api.php?action=auth/facebook/callback';
+        return self::siteBase() . '/auth/facebook/callback';
     }
 
     public static function loginUrl(string $state): string
