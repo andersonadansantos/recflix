@@ -408,6 +408,7 @@ const App = (() => {
       }
     };
     let initialized = false;
+    let googleWrapper = null;
     const ensureInit = () => {
       const g = window.google && window.google.accounts && window.google.accounts.id;
       if (!g) return false;
@@ -418,31 +419,39 @@ const App = (() => {
           callback: handle,
           auto_select: false,
           cancel_on_tap_outside: true,
-          // FedCM: fluxo atual do Google, sem depender de cookies de terceiros.
-          use_fedcm_for_button: true,
-          use_fedcm_for_prompt: true,
         });
         initialized = true;
         return true;
       } catch (e) { return false; }
+    };
+    const ensureButton = () => {
+      if (googleWrapper && googleWrapper.querySelector('div[role="button"]')) return true;
+      const g = window.google && window.google.accounts && window.google.accounts.id;
+      if (!g) return false;
+      if (!googleWrapper) {
+        googleWrapper = document.createElement('div');
+        googleWrapper.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
+        document.body.appendChild(googleWrapper);
+      }
+      try {
+        g.renderButton(googleWrapper, { type: 'icon', width: 200, size: 'large' });
+      } catch (e) { return false; }
+      return !!googleWrapper.querySelector('div[role="button"]');
     };
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       btn.classList.add('is-loading');
       try {
         const ok = await loadGoogleScript();
-        if (!ok || !ensureInit()) {
+        if (!ok || !ensureInit() || !ensureButton()) {
           fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
           return;
         }
-        try {
-          window.google.accounts.id.prompt();
-        } catch (e) {
-          fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
-        }
+        const gBtn = googleWrapper.querySelector('div[role="button"]');
+        if (gBtn) { gBtn.click(); }
+        else { fail('Nao foi possivel iniciar o login do Google. Tente novamente.'); }
       } finally {
-        btn.disabled = false;
-        btn.classList.remove('is-loading');
+        setTimeout(() => { btn.disabled = false; btn.classList.remove('is-loading'); }, 1500);
       }
     });
     return wrap;
