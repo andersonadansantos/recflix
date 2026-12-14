@@ -1246,7 +1246,7 @@ button { cursor: pointer; }
   left: 16px;
   right: 16px;
   bottom: 16px;
-  z-index: 9500;
+  z-index: 350;
   max-width: 720px;
   margin: 0 auto;
   display: flex;
@@ -1261,6 +1261,8 @@ button { cursor: pointer; }
 .consent-bar p { margin: 0; font-size: 13px; line-height: 1.55; color: #dcdcdc; }
 .consent-bar a { color: #fff; text-decoration: underline; }
 .consent-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+/* O aviso de cookies sai da frente enquanto um modal esta aberto. */
+body:has(.modal-backdrop) .consent-bar { display: none; }
 .consent-actions .btn { min-width: 110px; }
 @media (max-width: 640px) {
   .consent-bar { left: 12px; right: 12px; bottom: 76px; padding: 12px 14px; }
