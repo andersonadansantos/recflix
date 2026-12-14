@@ -360,6 +360,10 @@ button { cursor: pointer; }
   transition: opacity .2s ease, transform .2s ease;
 }
 .streaming-logos img:hover { transform: scale(1.08); }
+@media (max-width: 640px) {
+  .streaming-logos { gap: 10px; }
+  .streaming-logos img { max-width: 100px; }
+}
 
 /* ---------- Linhas / carrosseis ---------- */
 .rows { position: relative; z-index: 3; margin-top: -4vh; }
