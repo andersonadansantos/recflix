@@ -1142,6 +1142,10 @@ const App = (() => {
     body.appendChild(el('div', { style: 'display:flex;gap:8px;width:100%' }, codeInput, copyBtn));
     body.appendChild(el('p', { style: 'text-align:center;margin:0;font-size:12px;text-transform:uppercase;font-weight:600', text: 'RECFLIX - BY WD COMUNICACAO, AGENCIA DIGITAL LTDA.' }));
     body.appendChild(el('p', { style: 'text-align:center;margin:0', text: `Valor: ${money(res.amount || plan.price)} — ${plan.name}` }));
+    const waitRow = el('div', { style: 'display:flex;align-items:center;gap:8px;justify-content:center;margin:4px 0' },
+      el('span', { class: 'spinner sm' }),
+      el('span', { style: 'font-size:13px;color:#b3b3b3', text: 'Aguardando pagamento...' }));
+    body.appendChild(waitRow);
     body.appendChild(el('p', { class: 'form-help', style: 'text-align:center', text: 'Abra o app do seu banco, escolha Pix e escaneie o QR Code ou cole o codigo. A assinatura sera liberada apos a confirmacao.' }));
 
     let poll = null;
@@ -1170,13 +1174,12 @@ const App = (() => {
         }
       } catch (e) { /* ignore */ }
     };
-    poll = setInterval(check, 2000);
+    poll = setInterval(check, 1000);
 
     const { close } = modal({
       title: 'Pagar com Pix',
       body,
       actions: [
-        { label: 'Ja paguei', variant: 'btn-outline', onClick: () => { check(); return false; } },
         { label: 'Fechar', variant: 'btn-ghost', onClick: () => { stopPoll(); if (btn) loadingButton(btn, false); } },
       ],
       onClose: () => { stopPoll(); if (btn) loadingButton(btn, false); },
