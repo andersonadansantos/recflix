@@ -126,7 +126,9 @@ const App = (() => {
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
-      if (!handleFacebookReturn() && !handleGoogleReturn()) route();
+      const fbHandled = await handleFacebookReturn();
+      const ggHandled = await handleGoogleReturn();
+      if (!fbHandled && !ggHandled) route();
     } catch (err) {
       bootScreen.innerHTML = '';
       bootScreen.append(el('div', { class: 'brand' }, brandLogo()),
