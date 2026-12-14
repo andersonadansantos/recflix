@@ -1151,15 +1151,26 @@ const App = (() => {
         const st = await API.get('subscription/status');
         if (st && st.is_paid) {
           stopPoll();
-          close();
+          // Confirma o pagamento no modal com um check de pago.
+          try {
+            clear(body);
+            body.style.alignItems = 'center';
+            body.appendChild(el('div', { style: 'width:88px;height:88px;border-radius:50%;background:#1db954;display:flex;align-items:center;justify-content:center;margin:8px 0' },
+              el('span', { style: 'color:#fff;font-size:48px;font-weight:700;line-height:1', text: '✓' })));
+            body.appendChild(el('h3', { style: 'margin:0;text-align:center', text: 'Pagamento confirmado' }));
+            body.appendChild(el('p', { style: 'text-align:center;margin:0;color:#b3b3b3', text: 'Sua assinatura foi ativada com sucesso.' }));
+          } catch (e) { /* ignora */ }
           toast('Pagamento confirmado. Assinatura ativada!', 'success');
           if (btn) loadingButton(btn, false);
           await refreshSession();
-          renderPlans();
+          setTimeout(() => {
+            try { close(); } catch (e) { /* ignora */ }
+            go('/home');
+          }, 1800);
         }
       } catch (e) { /* ignore */ }
     };
-    poll = setInterval(check, 5000);
+    poll = setInterval(check, 3000);
 
     const { close } = modal({
       title: 'Pagar com Pix',
