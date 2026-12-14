@@ -192,6 +192,55 @@ class MercadoPago
         ];
     }
 
+    /**
+     * Cria um pagamento Pix para um plano.
+     * Retorna qr_code (copia e cola), qr_code_base64 (imagem) e o id do pagamento no MP.
+     */
+    public static function createPixPayment(array $plan, array $user, int $paymentId, string $webhookUrl, string $cpf): array
+    {
+        $cpfDigits = preg_replace('/\D/', '', $cpf);
+        if (strlen($cpfDigits) !== 11) {
+            throw new RuntimeException('CPF invalido. Informe 11 digitos.');
+        }
+        $price = (float) $plan['price'];
+        $title = (string) $plan['name'];
+        $body = [
+            'transaction_amount' => $price,
+            'description' => 'RECFLIX - ' . $title,
+            'payment_method_id' => 'pix',
+            'payer' => [
+                'email' => (string) $user['email'],
+                'first_name' => (string) $user['name'],
+                'identification' => [
+                    'type' => 'CPF',
+                    'number' => $cpfDigits,
+                ],
+            ],
+            'external_reference' => (string) $paymentId,
+        ];
+        if ($webhookUrl !== '') {
+            $body['notification_url'] = $webhookUrl;
+        }
+        $res = self::request('POST', '/v1/payments', $body);
+        $mpId = (string) ($res['id'] ?? '');
+        if ($mpId === '') {
+            throw new RuntimeException('Mercado Pago nao retornou o pagamento Pix.');
+        }
+        $tx = $res['point_of_interaction']['transaction_data'] ?? [];
+        $qrCode = (string) ($tx['qr_code'] ?? '');
+        $qrBase64 = (string) ($tx['qr_code_base64'] ?? '');
+        if ($qrCode === '' && $qrBase64 === '') {
+            throw new RuntimeException('Mercado Pago nao retornou o QR Code Pix.');
+        }
+        return [
+            'mp_payment_id' => $mpId,
+            'status' => (string) ($res['status'] ?? 'pending'),
+            'qr_code' => $qrCode,
+            'qr_code_base64' => $qrBase64,
+            'ticket_url' => (string) ($tx['ticket_url'] ?? ''),
+        ];
+    }
+
     /** Busca um pagamento pelo id. */
     public static function getPayment(string $id): array
     {

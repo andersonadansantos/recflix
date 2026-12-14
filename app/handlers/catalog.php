@@ -1117,7 +1117,63 @@ function handle_catalog(string $action, string $method): void
         return;
     }
 
-    // ---------------- Webhook Mercado Pago (publico) ----------------
+        // ---------------- Checkout Pix Mercado Pago ----------------
+    if ($action === 'subscription/pix') {
+        $user = Auth::requireUser();
+        $planId = (int) Http::input($body, 'plan_id', 0);
+        $cpf = (string) Http::input($body, 'cpf', '');
+        $plan = Db::one('SELECT * FROM plans WHERE id = ? AND is_active = 1', [$planId]);
+        if (!$plan || (float) $plan['price'] <= 0) {
+            Http::fail('Plano pago indisponivel.', 404, 'not_found');
+        }
+        if (!MercadoPago::configured()) {
+            Http::fail('Pagamento nao configurado pelo administrador.', 409, 'payment_not_configured');
+        }
+        Db::q("UPDATE subscriptions SET status = 'canceled' WHERE user_id = ? AND status = 'pending'", [$user['id']]);
+        $subId = Db::insert('subscriptions', [
+            'user_id' => (int) $user['id'],
+            'plan_id' => (int) $plan['id'],
+            'status' => 'pending',
+        ]);
+        $paymentId = Db::insert('payments', [
+            'user_id' => (int) $user['id'],
+            'plan_id' => (int) $plan['id'],
+            'subscription_id' => $subId,
+            'status' => 'pending',
+            'amount' => number_format((float) $plan['price'], 2, '.', ''),
+            'currency' => 'BRL',
+            'environment' => MercadoPago::environment(),
+            'external_reference' => (string) $subId,
+        ]);
+        Db::update('payments', ['external_reference' => (string) $paymentId], 'id = ?', [$paymentId]);
+
+        $webhookUrl = MercadoPago::webhookUrl();
+        try {
+            $pix = MercadoPago::createPixPayment($plan, $user, $paymentId, $webhookUrl, $cpf);
+        } catch (Throwable $e) {
+            Db::update('payments', ['status' => 'error'], 'id = ?', [$paymentId]);
+            Http::fail('Falha ao gerar Pix: ' . $e->getMessage(), 502, 'upstream');
+        }
+        Db::update('payments', [
+            'mp_payment_id' => $pix['mp_payment_id'],
+            'payment_method' => 'pix',
+            'status' => $pix['status'] !== '' ? $pix['status'] : 'pending',
+        ], 'id = ?', [$paymentId]);
+
+        Http::ok([
+            'payment_id' => $paymentId,
+            'subscription_id' => $subId,
+            'amount' => (float) $plan['price'],
+            'plan_name' => $plan['name'],
+            'qr_code' => $pix['qr_code'],
+            'qr_code_base64' => $pix['qr_code_base64'],
+            'ticket_url' => $pix['ticket_url'],
+            'mp_payment_id' => $pix['mp_payment_id'],
+        ]);
+        return;
+    }
+
+        // ---------------- Webhook Mercado Pago (publico) ----------------
     if ($action === 'webhook/mercadopago') {
         // Le o corpo bruto.
         $raw = file_get_contents('php://input');
