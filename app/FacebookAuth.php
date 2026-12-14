@@ -25,6 +25,15 @@ class FacebookAuth
         return self::setting('facebook_app_secret');
     }
 
+    /**
+     * Aceita conta do Facebook sem e-mail (conta so com telefone).
+     * Padrao: aceita. Para exigir e-mail, grave facebook_allow_no_email = 0.
+     */
+    private static function allowsEmptyEmail(): bool
+    {
+        return self::setting('facebook_allow_no_email') !== '0';
+    }
+
     public static function enabled(): bool
     {
         if (self::appId() === '' || self::appSecret() === '') {
@@ -58,6 +67,8 @@ class FacebookAuth
             'state' => $state,
             'response_type' => 'code',
             'scope' => 'email,public_profile',
+            // Pede de novo a permissao de e-mail quando o usuario recusou antes.
+            'auth_type' => 'rerequest',
         ];
         return 'https://www.facebook.com/' . self::API_VERSION . '/dialog/oauth?' . http_build_query($params);
     }
@@ -125,8 +136,16 @@ class FacebookAuth
             'access_token' => $token,
         ]);
         $email = strtolower(trim((string) ($data['email'] ?? '')));
+        if ($email === '' && !self::allowsEmptyEmail()) {
+            throw new RuntimeException('O Facebook nao enviou o e-mail desta conta. Ao entrar de novo, marque a opcao de compartilhar o e-mail. Se a conta do Facebook nao tiver e-mail confirmado, cadastre um e-mail no Facebook ou entre com e-mail e senha.');
+        }
         if ($email === '') {
-            throw new RuntimeException('O Facebook nao informou um e-mail para esta conta. Autorize o envio do e-mail ou use outro metodo de login.');
+            // Conta do Facebook sem e-mail: usa um endereco interno, so para identificar a conta.
+            $id = trim((string) ($data['id'] ?? ''));
+            if ($id === '') {
+                throw new RuntimeException('O Facebook nao devolveu os dados da conta. Tente novamente.');
+            }
+            $email = 'fb' . $id . '@facebook.local';
         }
         return [
             'id' => (string) ($data['id'] ?? ''),
