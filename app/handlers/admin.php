@@ -949,6 +949,7 @@ function handle_admin(string $action, string $method): void
         $allowed = [
             'site_name', 'kids_max_age', 'auto_sync_enabled', 'default_interval_hours',
             'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
+            'adsterra_banner_code', 'adsterra_popunder_code', 'adsterra_social_bar_code', 'adsterra_native_code',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id', 'google_client_secret',
             'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
@@ -975,7 +976,7 @@ function handle_admin(string $action, string $method): void
                 if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9_-]{10,80}$/', $value)) {
                     Http::fail('O Client ID da Trakt deve ter apenas letras, numeros, hifen e sublinhado.', 422, 'validation');
                 }
-                if ($key === 'trakt_cache_minutes') {
+                                if ($key === 'trakt_cache_minutes') {
                     $value = (string) max(5, min(1440, (int) $value));
                 }
                 if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled', 'trakt_enabled'], true)) {

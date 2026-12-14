@@ -2031,6 +2031,10 @@ const AdminApp = (() => {
     const autoCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_auto_code || '', placeholder: 'Cole aqui o codigo do Auto ads do AdSense' });
     const bannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_banner_code || '', placeholder: 'Cole aqui o codigo do bloco de anuncio (banner)' });
     const inArticleCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_in_article_code || '', placeholder: 'Cole aqui o codigo do bloco in-article' });
+    const adsterraBannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_banner_code || '', placeholder: 'Cole aqui o codigo do banner do Adsterra' });
+    const adsterraPopunderCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_popunder_code || '', placeholder: 'Cole aqui o codigo do popunder do Adsterra' });
+    const adsterraSocialBarCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_social_bar_code || '', placeholder: 'Cole aqui o codigo da social bar do Adsterra' });
+    const adsterraNativeCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_native_code || '', placeholder: 'Cole aqui o codigo do native do Adsterra' });
     const videoUrl = el('input', { class: 'input', value: s.ad_video_url || '', placeholder: 'https://.../anuncio.mp4' });
     const imageUrl = el('input', { class: 'input', value: s.ad_image_url || '', placeholder: 'https://.../banner.jpg' });
     const clickUrl = el('input', { class: 'input', value: s.ad_click_url || '', placeholder: 'https://.../campanha' });
@@ -2045,6 +2049,10 @@ const AdminApp = (() => {
           adsense_auto_code: autoCode.value.trim(),
           adsense_banner_code: bannerCode.value.trim(),
           adsense_in_article_code: inArticleCode.value.trim(),
+          adsterra_banner_code: adsterraBannerCode.value.trim(),
+          adsterra_popunder_code: adsterraPopunderCode.value.trim(),
+          adsterra_social_bar_code: adsterraSocialBarCode.value.trim(),
+          adsterra_native_code: adsterraNativeCode.value.trim(),
           ad_video_url: videoUrl.value.trim(),
           ad_image_url: imageUrl.value.trim(),
           ad_click_url: clickUrl.value.trim(),
@@ -2072,6 +2080,15 @@ const AdminApp = (() => {
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do Auto ads' }), autoCode),
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do bloco de anuncio (banner)' }), bannerCode),
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do bloco in-article' }), inArticleCode),
+      ),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Adsterra' }),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Cole os codigos gerados no painel do Adsterra. Os blocos aparecem conforme o site usar cada codigo.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner' }), adsterraBannerCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do popunder' }), adsterraPopunderCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo da social bar' }), adsterraSocialBarCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do native' }), adsterraNativeCode),
       ),
       el('div', { style: 'margin-top:16px' }, saveBtn),
     ));
