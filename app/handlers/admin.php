@@ -949,7 +949,7 @@ function handle_admin(string $action, string $method): void
         $allowed = [
             'site_name', 'kids_max_age', 'auto_sync_enabled', 'default_interval_hours',
             'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
-            'adsterra_banner_code', 'adsterra_popunder_code', 'adsterra_social_bar_code', 'adsterra_native_code',
+            'adsterra_banner_code', 'adsterra_popunder_code', 'adsterra_social_bar_code', 'adsterra_native_code', 'adsterra_smart_link_url',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id', 'google_client_secret',
             'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
@@ -986,7 +986,7 @@ function handle_admin(string $action, string $method): void
                     $value = (string) max(0, min(120, (int) $body[$key]));
                 }
                 if (str_starts_with($key, 'ad_') && $key !== 'ad_skip_seconds' && $value !== '') {
-                    if ($key === 'ad_click_url' || str_starts_with($key, 'ad_video_url') || $key === 'ad_image_url') {
+                    if ($key === 'ad_click_url' || $key === 'adsterra_smart_link_url' || str_starts_with($key, 'ad_video_url') || $key === 'ad_image_url') {
                         if (!preg_match('~^https?://~i', $value)) {
                             Http::fail('As URLs de anuncio devem ser http(s).', 422, 'validation');
                         }

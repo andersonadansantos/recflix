@@ -2035,6 +2035,7 @@ const AdminApp = (() => {
     const adsterraPopunderCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_popunder_code || '', placeholder: 'Cole aqui o codigo do popunder do Adsterra' });
     const adsterraSocialBarCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_social_bar_code || '', placeholder: 'Cole aqui o codigo da social bar do Adsterra' });
     const adsterraNativeCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_native_code || '', placeholder: 'Cole aqui o codigo do native do Adsterra' });
+    const adsterraSmartLink = el('input', { class: 'input', value: s.adsterra_smart_link_url || '', placeholder: 'https://.../smart-link' });
     const videoUrl = el('input', { class: 'input', value: s.ad_video_url || '', placeholder: 'https://.../anuncio.mp4' });
     const imageUrl = el('input', { class: 'input', value: s.ad_image_url || '', placeholder: 'https://.../banner.jpg' });
     const clickUrl = el('input', { class: 'input', value: s.ad_click_url || '', placeholder: 'https://.../campanha' });
@@ -2053,6 +2054,7 @@ const AdminApp = (() => {
           adsterra_popunder_code: adsterraPopunderCode.value.trim(),
           adsterra_social_bar_code: adsterraSocialBarCode.value.trim(),
           adsterra_native_code: adsterraNativeCode.value.trim(),
+          adsterra_smart_link_url: adsterraSmartLink.value.trim(),
           ad_video_url: videoUrl.value.trim(),
           ad_image_url: imageUrl.value.trim(),
           ad_click_url: clickUrl.value.trim(),
@@ -2089,6 +2091,8 @@ const AdminApp = (() => {
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do popunder' }), adsterraPopunderCode),
         el('div', { class: 'field full' }, el('label', { text: 'Codigo da social bar' }), adsterraSocialBarCode),
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do native' }), adsterraNativeCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Smart Link do Adsterra' }), adsterraSmartLink,
+          el('div', { class: 'form-help', text: 'Link de redirecionamento do Adsterra. Use no botao ou banner que quiser.' })),
       ),
       el('div', { style: 'margin-top:16px' }, saveBtn),
     ));

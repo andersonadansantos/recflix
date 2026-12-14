@@ -513,6 +513,7 @@ $defaults += [
     'adsterra_popunder_code' => '',
     'adsterra_social_bar_code' => '',
     'adsterra_native_code' => '',
+    'adsterra_smart_link_url' => '',
     'ad_video_url' => '',
     'ad_image_url' => '',
     'ad_click_url' => '',
