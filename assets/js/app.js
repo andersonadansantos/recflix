@@ -1317,7 +1317,7 @@ const App = (() => {
     hero.appendChild(content);
     heroSlot.appendChild(hero);
 
-    const slides = data.hero.length ? data.hero : data.rows.flatMap((r) => r.items).filter((x) => x.type !== 'live').slice(0, 5);
+    const slides = (data.hero.length ? data.hero : data.rows.flatMap((r) => r.items).filter((x) => x.type !== 'live')).slice(0, 10);
     let index = 0;
     const renderSlide = () => {
       const item = slides[index];
@@ -1333,7 +1333,7 @@ const App = (() => {
       }
       clear(content);
       content.append(
-        el('span', { class: 'hero-kicker', text: item.type === 'series' ? 'Serie em destaque' : 'Filme em destaque' }),
+        el('span', { class: 'hero-kicker', text: item.trending ? 'Em alta agora' : (item.type === 'series' ? 'Serie em destaque' : 'Filme em destaque') }),
         el('h1', { text: item.name }),
         el('div', { class: 'hero-meta' },
           item.year ? el('span', { text: String(item.year) }) : null,

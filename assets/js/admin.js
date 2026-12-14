@@ -1476,6 +1476,17 @@ const AdminApp = (() => {
     const facebookAppId = el('input', { class: 'input', value: s.facebook_app_id || '', placeholder: '1234567890123456' });
     const facebookSecret = el('input', { class: 'input', type: 'password', value: '', autocomplete: 'new-password', placeholder: data.facebook_secret_set ? 'Configurado. Deixe vazio para manter.' : 'App Secret do Facebook' });
     const facebookRedirect = el('input', { class: 'input', value: data.facebook_redirect_uri || '', readonly: '' });
+    const traktEnabled = el('input', { type: 'checkbox', checked: s.trakt_enabled !== '0' });
+    const traktClientId = el('input', { class: 'input', value: s.trakt_client_id || '', placeholder: 'Client ID da Trakt' });
+    const traktCache = el('input', { class: 'input', type: 'number', min: '5', max: '1440', value: s.trakt_cache_minutes || '60' });
+    const traktTest = el('button', { class: 'btn btn-outline', type: 'button', text: 'Testar Trakt' });
+    traktTest.addEventListener('click', async () => {
+      loadingButton(traktTest, true, 'Testando...');
+      try {
+        const res = await API.post('admin/trakt/test', { client_id: traktClientId.value.trim() });
+        toast(res.message);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(traktTest, false); }
+    });
     const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar configuracoes' });
     saveBtn.addEventListener('click', async () => {
       loadingButton(saveBtn, true, 'Salvando...');
@@ -1489,6 +1500,9 @@ const AdminApp = (() => {
           google_client_id: googleClientId.value.trim(),
           facebook_login_enabled: facebookLogin.checked,
           facebook_app_id: facebookAppId.value.trim(),
+          trakt_enabled: traktEnabled.checked,
+          trakt_client_id: traktClientId.value.trim(),
+          trakt_cache_minutes: traktCache.value,
         };
         // Segredo vazio mantem o valor atual, sem apagar o que ja foi salvo.
         if (facebookSecret.value.trim() !== '') payload.facebook_app_secret = facebookSecret.value.trim();
@@ -1525,7 +1539,19 @@ const AdminApp = (() => {
         el('div', { class: 'field' }, el('label', { text: 'URL de retorno (Redirect URI)' }), facebookRedirect),
       ),
       el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Crie o app em developers.facebook.com > Meus apps. Ative o produto "Login do Facebook" e cole a URL de retorno acima em "URIs de redirecionamento do OAuth validos". Use HTTPS e coloque o app em modo Live para liberar o login do publico.'),
-      el('div', { style: 'margin-top:16px' }, saveBtn),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Trakt — titulos em alta' }),
+      el('p', { class: 'form-help', style: 'margin:-6px 0 14px', text: 'O banner Hero da pagina inicial mostra so os titulos em alta na Trakt que existem no seu catalogo, na ordem em alta, com no maximo 10 itens. Sem a Trakt, o Hero volta a usar os lancamentos do catalogo.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field' }, el('label', { class: 'checkbox-line' }, traktEnabled, 'Usar a lista em alta da Trakt no banner Hero')),
+        el('div', { class: 'field' }, el('label', { text: 'Client ID da Trakt' }), traktClientId),
+        el('div', { class: 'field' }, el('label', { text: 'Cache da lista em alta (minutos)' }), traktCache),
+      ),
+      el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Crie a aplicacao em trakt.tv/oauth/applications e copie o Client ID. A API da Trakt e gratuita para uso nao comercial e nao pede usuario/senha. Sinopses vazias do catalogo sao completadas com o texto em portugues da Trakt.'),
+      el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-top:14px' }, saveBtn, traktTest),
+      el('div', { style: 'margin-top:12px' }, el('button', { class: 'btn btn-ghost', type: 'button', text: 'Limpar cache da Trakt', onclick: async () => {
+        try { const res = await API.post('admin/trakt/refresh', {}); toast(res.message); } catch (err) { toast(err.message, 'error'); }
+      } })),
       el('div', { class: 'notice-box', style: 'margin-top:18px' },
         el('strong', { text: 'Agendamento confiavel (Windows): ' }),
         'crie uma tarefa no Agendador de Tarefas apontando para ',

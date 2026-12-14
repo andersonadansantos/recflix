@@ -326,6 +326,98 @@ function cat_newSeasonSeriesIdsCompute(): array
     return array_map(static fn ($x) => (int) $x['id'], $items);
 }
 
+/**
+ * Banner Hero com os titulos em alta na Trakt, na ordem em alta.
+ * Devolve no maximo 10 linhas de contents. Vazio quando a Trakt nao estiver pronta.
+ */
+function cat_traktHero(?array $profile): array
+{
+    if (!Trakt::enabled()) {
+        return [];
+    }
+    try {
+        $trending = Trakt::trending();
+    } catch (Throwable $e) {
+        return [];
+    }
+    if (!$trending) {
+        return [];
+    }
+    $byKey = [];
+    foreach ($trending as $pos => $item) {
+        $tmdbId = (int) ($item['tmdb_id'] ?? 0);
+        if ($tmdbId <= 0) {
+            continue;
+        }
+        $key = $item['type'] . ':' . $tmdbId;
+        if (!isset($byKey[$key])) {
+            $byKey[$key] = ['pos' => $pos, 'item' => $item];
+        }
+    }
+    if (!$byKey) {
+        return [];
+    }
+    $ids = [];
+    foreach ($byKey as $key => $_) {
+        $parts = explode(':', (string) $key);
+        $ids[] = (int) end($parts);
+    }
+    $ids = array_values(array_unique(array_filter($ids)));
+    if (!$ids) {
+        return [];
+    }
+    [$kidsSql, $kidsParams] = cat_kidsFilter($profile);
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+    $rows = Db::all(
+        "SELECT c.* FROM contents c
+         WHERE c.status = 'active' AND c.is_adult = 0 AND c.type IN ('movie','series')
+           AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%'
+           AND c.tmdb_id IN ($ph) $kidsSql",
+        array_merge($ids, $kidsParams)
+    );
+    $picked = [];
+    $seen = [];
+    foreach ($rows as $row) {
+        $key = $row['type'] . ':' . (int) $row['tmdb_id'];
+        if (!isset($byKey[$key]) || isset($seen[(int) $row['id']])) {
+            continue;
+        }
+        $seen[(int) $row['id']] = true;
+        $row['_pos'] = $byKey[$key]['pos'];
+        $row['_trakt'] = $byKey[$key]['item'];
+        $picked[] = $row;
+    }
+    if (!$picked) {
+        return [];
+    }
+    usort($picked, static fn ($a, $b) => $a['_pos'] <=> $b['_pos']);
+    $picked = array_slice($picked, 0, 10);
+
+    // Sinopse: quando o catalogo nao tem, a Trakt completa (texto em portugues).
+    foreach ($picked as $i => $row) {
+        $description = trim((string) ($row['description'] ?? ''));
+        if ($description === '') {
+            $text = '';
+            try {
+                $text = Trakt::overview((int) ($row['_trakt']['trakt_id'] ?? 0), $row['type'] === 'series' ? 'show' : 'movie');
+            } catch (Throwable $e) {
+                $text = '';
+            }
+            if ($text === '') {
+                $text = trim((string) ($row['_trakt']['overview'] ?? ''));
+            }
+            if ($text !== '') {
+                $picked[$i]['description'] = $text;
+                if ((int) ($row['manual_locked'] ?? 0) === 0) {
+                    Db::update('contents', ['description' => mb_substr($text, 0, 4000)], 'id = ?', [(int) $row['id']]);
+                }
+            }
+        }
+        unset($picked[$i]['_pos'], $picked[$i]['_trakt']);
+    }
+    return $picked;
+}
+
 function handle_catalog(string $action, string $method): void
 {
     $body = $method === 'POST' ? Http::body() : [];
@@ -350,11 +442,18 @@ function handle_catalog(string $action, string $method): void
         [$kidsSql, $kidsParams] = cat_kidsFilter($profile);
         $kidsWhere = $kidsSql ? ' AND ' . ltrim($kidsSql, ' AND') : '';
 
-        $hero = Db::all(
-            "SELECT c.* FROM contents c WHERE c.status='active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%'  AND c.type IN ('movie','series') AND (c.poster IS NOT NULL AND c.poster <> '') $kidsWhere
-             ORDER BY c.release_date IS NULL, c.release_date DESC, c.created_at DESC LIMIT 6",
-            $kidsParams
-        );
+        // Banner Hero: so os titulos em alta na Trakt, na ordem em alta (maximo 10).
+        $heroTrending = true;
+        $hero = cat_traktHero($profile);
+        if (!$hero) {
+            // Trakt desligada, sem chave ou sem titulos do catalogo na lista em alta.
+            $heroTrending = false;
+            $hero = Db::all(
+                "SELECT c.* FROM contents c WHERE c.status='active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%'  AND c.type IN ('movie','series') AND (c.poster IS NOT NULL AND c.poster <> '') $kidsWhere
+                 ORDER BY c.release_date IS NULL, c.release_date DESC, c.created_at DESC LIMIT 10",
+                $kidsParams
+            );
+        }
 
         $continue = Db::all(
             "SELECT c.id, c.type, c.name, c.poster, c.year, c.genre, c.age_rating, c.episode_count, c.season_count,
@@ -562,6 +661,7 @@ function handle_catalog(string $action, string $method): void
                 'description' => $c['description'],
                 'backdrop' => $c['backdrop'],
                 'featured' => (int) $c['featured'],
+                'trending' => $heroTrending,
             ], $hero),
             'rows' => $rows,
             'profile' => $profile ? ['id' => $pid, 'name' => $profile['name'], 'avatar' => $profile['avatar'], 'is_kids' => (int) $profile['is_kids']] : null,

@@ -17,6 +17,7 @@ require_once RECFLIX_ROOT . '/app/Importer.php';
 require_once RECFLIX_ROOT . '/app/SyncService.php';
 require_once RECFLIX_ROOT . '/app/Tmdb.php';
 require_once RECFLIX_ROOT . '/app/Tvmaze.php';
+require_once RECFLIX_ROOT . '/app/Trakt.php';
 require_once RECFLIX_ROOT . '/app/MercadoPago.php';
 require_once RECFLIX_ROOT . '/app/GooglePlay.php';
 require_once RECFLIX_ROOT . '/app/Turnstile.php';

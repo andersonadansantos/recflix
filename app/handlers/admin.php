@@ -950,6 +950,7 @@ function handle_admin(string $action, string $method): void
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id',
             'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
+            'trakt_enabled', 'trakt_client_id', 'trakt_cache_minutes',
         ];
         foreach ($allowed as $key) {
             if (array_key_exists($key, $body)) {
@@ -966,7 +967,13 @@ function handle_admin(string $action, string $method): void
                 if ($key === 'facebook_app_secret' && trim($value) === '') {
                     continue;
                 }
-                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled'], true)) {
+                if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9]{10,80}$/', $value)) {
+                    Http::fail('O Client ID da Trakt deve ter apenas letras e numeros.', 422, 'validation');
+                }
+                if ($key === 'trakt_cache_minutes') {
+                    $value = (string) max(5, min(1440, (int) $value));
+                }
+                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled', 'trakt_enabled'], true)) {
                     $value = !empty($body[$key]) && $body[$key] !== '0' ? '1' : '0';
                 }
                 if ($key === 'ad_skip_seconds') {
@@ -990,6 +997,25 @@ function handle_admin(string $action, string $method): void
             }
         }
         Http::ok(['message' => 'Configuracoes salvas.']);
+        return;
+    }
+
+    // ---------------- Integracao Trakt (titulos em alta) ----------------
+    if ($path === 'trakt/test' && $method === 'POST') {
+        adm_superonly($user);
+        $clientId = trim((string) Http::input($body, 'client_id', ''));
+        try {
+            Http::ok(Trakt::test($clientId !== '' ? $clientId : null));
+        } catch (Throwable $e) {
+            Http::fail($e->getMessage(), 502, 'upstream');
+        }
+        return;
+    }
+
+    if ($path === 'trakt/refresh' && $method === 'POST') {
+        adm_superonly($user);
+        Trakt::flush();
+        Http::ok(['message' => 'Lista em alta da Trakt atualizada.']);
         return;
     }
 
