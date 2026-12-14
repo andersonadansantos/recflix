@@ -105,6 +105,9 @@ const App = (() => {
     State.heroTimer = null;
     State.liveQueue = null;
     closeProfileMenu();
+    // Fecha qualquer modal aberto ao navegar (ex.: modal de login apos login social).
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot) modalRoot.innerHTML = '';
     document.body.classList.toggle('tv-mode', State.tvMode);
   }
 
@@ -244,6 +247,7 @@ const App = (() => {
       backTo = sessionStorage.getItem('recflix-google-back') || '';
       sessionStorage.removeItem('recflix-google-back');
     } catch (e) { backTo = ''; }
+    const _mr1 = document.getElementById('modal-root'); if (_mr1) _mr1.innerHTML = '';
     toast(created ? 'Conta criada com o Google.' : 'Bem-vindo!');
     go(backTo && backTo.startsWith('#/') ? backTo.slice(1) : '/home');
     return true;
@@ -273,6 +277,7 @@ const App = (() => {
     if (!State.profile && State.profiles && State.profiles.length) {
       try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
     }
+    const _mr2 = document.getElementById('modal-root'); if (_mr2) _mr2.innerHTML = '';
     toast(created ? 'Conta criada com o Facebook.' : 'Bem-vindo!');
     go(backTo && backTo.startsWith('#/') ? backTo.slice(1) : '/home');
     return true;
@@ -433,6 +438,7 @@ const App = (() => {
         if (!State.profile && State.profiles && State.profiles.length) {
           try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
         }
+        const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
         if (res && res.created) toast('Conta criada com o Google.');
         go('/home');
       } catch (err) {
@@ -507,6 +513,8 @@ const App = (() => {
         if (!State.profile && State.profiles && State.profiles.length) {
           try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
         }
+        const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
+        const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
         if (res && res.created) toast('Conta criada com o Facebook.');
         go('/home');
       })
