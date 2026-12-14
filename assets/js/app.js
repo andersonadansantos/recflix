@@ -126,7 +126,7 @@ const App = (() => {
       document.body.classList.toggle('tv-mode', State.tvMode);
       bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
-      if (!handleFacebookReturn()) route();
+      if (!handleFacebookReturn() && !handleGoogleReturn()) route();
     } catch (err) {
       bootScreen.innerHTML = '';
       bootScreen.append(el('div', { class: 'brand' }, brandLogo()),
@@ -216,6 +216,36 @@ const App = (() => {
     wrap.appendChild(body);
     requestAnimationFrame(() => { if (wrap.isConnected) injectAdMarkup(body, code); });
     return wrap;
+  }
+
+  /** Trata a volta do login com Google (?g=1, ?g_created=1, ?g_error=...). */
+  function handleGoogleReturn() {
+    const params = new URLSearchParams(location.search);
+    const error = params.get('g_error');
+    const created = params.get('g_created') === '1';
+    const done = params.has('g');
+    if (!error && !created && !done) return false;
+    history.replaceState(null, '', location.pathname + (location.hash || ''));
+    if (error) {
+      renderLogin(error);
+      return true;
+    }
+    if (!State.user) {
+      renderLogin();
+      return true;
+    }
+    let backTo = '';
+    try {
+      backTo = sessionStorage.getItem('recflix-google-back') || '';
+      sessionStorage.removeItem('recflix-google-back');
+    } catch (e) { backTo = ''; }
+    toast(created ? 'Conta criada com o Google.' : 'Bem-vindo!');
+    if (!State.profile) {
+      renderProfiles();
+      return true;
+    }
+    go(backTo && backTo.startsWith('#/') ? backTo.slice(1) : '/home');
+    return true;
   }
 
   /** Trata a volta do login com Facebook (?fb=1, ?fb_created=1, ?fb_error=...). */
@@ -372,16 +402,12 @@ const App = (() => {
 
   const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
-  function googleAuthBlock(error, onSuccess, mode) {
+  function googleAuthBlock(error, mode) {
     const wrap = el('div', { class: 'google-auth' });
-    const box = el('div', { class: 'google-auth-wrap' });
     const label = mode === 'register' ? 'Cadastrar com o Google' : 'Continuar com o Google';
-    // Botao proprio do site, com o mesmo estilo do botao do Facebook.
     const btn = el('button', { class: 'google-btn', type: 'button', 'aria-label': label },
       el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
       el('span', { class: 'google-btn-label', text: label }));
-    box.appendChild(btn);
-    wrap.appendChild(box);
     const fail = (msg) => {
       if (!error) { toast(msg, 'error'); return; }
       error.textContent = msg;
@@ -389,71 +415,17 @@ const App = (() => {
     };
     if (!State.googleLogin) {
       btn.addEventListener('click', () => fail('Login com Google nao configurado. Avise o administrador.'));
+      wrap.appendChild(btn);
       return wrap;
     }
-    const handle = async (response) => {
-      if (!response || !response.credential) {
-        fail('Nao foi possivel entrar com o Google. Tente novamente.');
-        return;
-      }
-      try {
-        const res = await API.post('auth/google', { credential: response.credential });
-        await refreshSession();
-        State.resetToken = null;
-        if (res && res.created) toast('Conta criada com o Google.');
-        if (typeof onSuccess === 'function') { onSuccess(res || {}); return; }
-        if (State.profile) go('/home'); else renderProfiles();
-      } catch (err) {
-        fail(err.message);
-      }
-    };
-    let initialized = false;
-    let googleWrapper = null;
-    const ensureInit = () => {
-      const g = window.google && window.google.accounts && window.google.accounts.id;
-      if (!g) return false;
-      if (initialized) return true;
-      try {
-        g.initialize({
-          client_id: State.googleClientId,
-          callback: handle,
-          auto_select: false,
-          cancel_on_tap_outside: true,
-        });
-        initialized = true;
-        return true;
-      } catch (e) { return false; }
-    };
-    const ensureButton = () => {
-      if (googleWrapper && googleWrapper.querySelector('div[role="button"]')) return true;
-      const g = window.google && window.google.accounts && window.google.accounts.id;
-      if (!g) return false;
-      if (!googleWrapper) {
-        googleWrapper = document.createElement('div');
-        googleWrapper.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
-        document.body.appendChild(googleWrapper);
-      }
-      try {
-        g.renderButton(googleWrapper, { type: 'icon', width: 200, size: 'large' });
-      } catch (e) { return false; }
-      return !!googleWrapper.querySelector('div[role="button"]');
-    };
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       btn.disabled = true;
       btn.classList.add('is-loading');
-      try {
-        const ok = await loadGoogleScript();
-        if (!ok || !ensureInit() || !ensureButton()) {
-          fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
-          return;
-        }
-        const gBtn = googleWrapper.querySelector('div[role="button"]');
-        if (gBtn) { gBtn.click(); }
-        else { fail('Nao foi possivel iniciar o login do Google. Tente novamente.'); }
-      } finally {
-        setTimeout(() => { btn.disabled = false; btn.classList.remove('is-loading'); }, 1500);
-      }
+      try { sessionStorage.setItem('recflix-google-back', location.hash || '#/home'); } catch (e) { /* ignora */ }
+      const base = location.pathname.replace(/index\.html$/i, '');
+      location.href = base + 'auth/google/start';
     });
+    wrap.appendChild(btn);
     return wrap;
   }
 
@@ -626,7 +598,7 @@ const App = (() => {
     const card = el('div', { class: 'auth-card' },
       el('h1', { text: 'Entrar' }),
       el('p', { class: 'sub', text: 'Acesse seu catálogo, favoritos e canais ao vivo.' }),
-      googleAuthBlock(error, null, 'login'),
+      googleAuthBlock(error, 'login'),
       facebookAuthBlock(error, 'login'),
       authDivider(),
       form,
@@ -687,7 +659,7 @@ const App = (() => {
     const card = el('div', { class: 'auth-card' },
       el('h1', { text: 'Criar conta' }),
       el('p', { class: 'sub', text: 'Crie sua conta e seus perfis de streaming.' }),
-      googleAuthBlock(error, null, 'register'),
+      googleAuthBlock(error, 'register'),
       facebookAuthBlock(error, 'register'),
       authDivider(),
       form,
@@ -1003,20 +975,7 @@ const App = (() => {
       }
     });
 
-    const googleBlock = googleAuthBlock(error, () => {
-      dlg.close();
-      State.resetToken = null;
-      if (!State.profile) {
-        State.pendingAction = typeof afterAuth === 'function' ? afterAuth : null;
-        toast('Conta pronta. Escolha um perfil para assistir.');
-        if (location.hash === '#/profiles') route(); else go('/profiles');
-      } else if (typeof afterAuth === 'function') {
-        afterAuth();
-      } else {
-        toast('Bem-vindo!');
-        route();
-      }
-    });
+    const googleBlock = googleAuthBlock(error, 'login');
     const body = el('div', {},
       el('p', { class: 'gate-lead', text: 'Para assistir, entre na sua conta ou crie um cadastro gratis.' }),
       tabs,

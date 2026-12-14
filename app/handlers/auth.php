@@ -247,7 +247,108 @@ function handle_auth(string $action, string $method): void
         return;
     }
 
-    // ---------- Login / cadastro com Google ----------
+    // ---------- Login / cadastro com Google (OAuth redirect + PKCE) ----------
+    if ($action === 'auth/google/start') {
+        $base = GoogleAuth::redirectUri();
+        if (!GoogleAuth::enabled()) {
+            header('Location: ' . rtrim(str_replace('\\', '/', dirname($base)), '/') . '/?g_error=' . rawurlencode('Login com Google nao configurado. Avise o administrador.'), true, 302);
+            exit;
+        }
+        $state = bin2hex(random_bytes(16));
+        $verifier = bin2hex(random_bytes(32));
+        $_SESSION['google_state'] = $state;
+        $_SESSION['google_verifier'] = $verifier;
+        $_SESSION['google_time'] = time();
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $redirectUri = GoogleAuth::redirectUri();
+        $siteBase = rtrim(str_replace('\\', '/', dirname($redirectUri)), '/');
+        $params = [
+            'client_id' => GoogleAuth::clientId(),
+            'redirect_uri' => $redirectUri,
+            'response_type' => 'code',
+            'scope' => 'openid email profile',
+            'state' => $state,
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ];
+        header('Location: https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params), true, 302);
+        exit;
+    }
+
+    if ($action === 'auth/google/callback') {
+        $base = rtrim(str_replace('\\', '/', dirname(GoogleAuth::redirectUri())), '/');
+        $back = static function (string $message) use ($base): void {
+            header('Location: ' . $base . '/?g_error=' . rawurlencode($message), true, 302);
+            exit;
+        };
+        $code = (string) ($_GET['code'] ?? '');
+        $state = (string) ($_GET['state'] ?? '');
+        $expected = (string) ($_SESSION['google_state'] ?? '');
+        $verifier = (string) ($_SESSION['google_verifier'] ?? '');
+        $issuedAt = (int) ($_SESSION['google_time'] ?? 0);
+        unset($_SESSION['google_state'], $_SESSION['google_verifier'], $_SESSION['google_time']);
+
+        if (!GoogleAuth::enabled()) {
+            $back('Login com Google nao configurado. Avise o administrador.');
+        }
+        if (!empty($_GET['error']) || !empty($_GET['error_description'])) {
+            $back('O login com o Google foi cancelado.');
+        }
+        if ($code === '' || $expected === '' || $state === '' || !hash_equals($expected, $state)) {
+            $back('Sessao do login com o Google expirada. Tente novamente.');
+        }
+        if ($issuedAt > 0 && time() - $issuedAt > 900) {
+            $back('Sessao do login com o Google expirada. Tente novamente.');
+        }
+        try {
+            $idToken = GoogleAuth::exchangeCode($code, $verifier);
+            $info = GoogleAuth::verifyCredential($idToken);
+            $email = Auth::validateEmail($info['email']);
+            Auth::throttleCheck($email);
+        } catch (Throwable $e) {
+            $back($e->getMessage());
+        }
+        $user = Db::one('SELECT * FROM users WHERE email = ?', [$email]);
+        if ($user) {
+            if ($user['status'] !== 'active') {
+                $back('Conta bloqueada. Fale com o administrador.');
+            }
+            Auth::recordAttempt($email, true);
+            Auth::login($user);
+            header('Location: ' . $base . '/?g=1', true, 302);
+            exit;
+        }
+        $version = (string) (Db::val('SELECT v FROM settings WHERE k = ?', ['privacy_version']) ?: '1.0');
+        $name = trim($info['name']);
+        if ($name === '') {
+            $name = (string) strstr($email, '@', true);
+        }
+        $id = Db::insert('users', [
+            'name' => mb_substr($name, 0, 120),
+            'email' => $email,
+            'password_hash' => Auth::hash(bin2hex(random_bytes(24))),
+            'role' => 'user',
+            'status' => 'active',
+            'privacy_accepted_at' => date('Y-m-d H:i:s'),
+            'privacy_version' => $version,
+        ]);
+        Db::insert('profiles', ['user_id' => $id, 'name' => 'Principal', 'avatar' => 'red']);
+        Db::insert('privacy_acceptances', [
+            'user_id' => $id,
+            'policy_version' => $version,
+            'accepted_at' => date('Y-m-d H:i:s'),
+            'ip' => Http::clientIp(),
+            'user_agent' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+            'source' => 'google',
+        ]);
+        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
+        Auth::recordAttempt($email, true);
+        Auth::login($user);
+        header('Location: ' . $base . '/?g_created=1', true, 302);
+        exit;
+    }
+
+    // ---------- Login / cadastro com Google (GIS) ----------
     if ($action === 'auth/google') {
         $credential = (string) Http::input($body, 'credential', '');
         try {

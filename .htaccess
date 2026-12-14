@@ -14,6 +14,8 @@ Options -Indexes
   # Retorno do login com Facebook (URL limpa usada no app do Facebook)
   RewriteRule ^auth/facebook/start/?$ api.php?action=auth/facebook/start [L,QSA]
   RewriteRule ^auth/facebook/callback/?$ api.php?action=auth/facebook/callback [L,QSA]
+  RewriteRule ^auth/google/start/?$ api.php?action=auth/google/start [L,QSA]
+  RewriteRule ^auth/google/callback/?$ api.php?action=auth/google/callback [L,QSA]
 </IfModule>
 # Paginas HTML sem extensao na URL (ex.: /admin em vez de /admin.html)
 RewriteCond %{THE_REQUEST} \s/+([^\s?]+)\.html[\s?] [NC]

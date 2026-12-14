@@ -12,6 +12,16 @@ class GoogleAuth
         return $value !== null ? trim((string) $value) : '';
     }
 
+    public static function redirectUri(): string
+    {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $scheme = $https ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+        return $scheme . '://' . $host . $base . '/auth/google/callback';
+    }
+
     public static function enabled(): bool
     {
         if (self::clientId() === '') {
@@ -89,5 +99,50 @@ class GoogleAuth
             'name' => (string) ($data['name'] ?? ''),
             'picture' => (string) ($data['picture'] ?? ''),
         ];
+    }
+
+    public static function exchangeCode(string $code, string $verifier): string
+    {
+        $code = trim($code);
+        $verifier = trim($verifier);
+        if ($code === '' || $verifier === '') {
+            throw new RuntimeException('Codigo de autorizacao do Google ausente.');
+        }
+        $post = http_build_query([
+            'client_id' => self::clientId(),
+            'code' => $code,
+            'code_verifier' => $verifier,
+            'grant_type' => 'authorization_code',
+            'redirect_uri' => self::redirectUri(),
+        ]);
+        $ch = curl_init('https://oauth2.googleapis.com/token');
+        if ($ch === false) {
+            throw new RuntimeException('Falha ao falar com o Google.');
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $post,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_CONNECTTIMEOUT => 6,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
+        ]);
+        $response = curl_exec($ch);
+        $error = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($response === false || $error !== '') {
+            throw new RuntimeException('Nao foi possivel falar com o Google. Tente novamente.');
+        }
+        $data = json_decode((string) $response, true);
+        if (!is_array($data) || $code !== 200) {
+            $message = (string) ($data['error_description'] ?? $data['error'] ?? '');
+            throw new RuntimeException($message !== '' ? 'Google: ' . mb_substr($message, 0, 180) : 'O Google recusou a solicitacao. Tente novamente.');
+        }
+        $idToken = (string) ($data['id_token'] ?? '');
+        if ($idToken === '') {
+            throw new RuntimeException('O Google nao devolveu o token de identidade.');
+        }
+        return $idToken;
     }
 }
