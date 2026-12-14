@@ -183,7 +183,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <span><?php echo htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8'); ?> — plataforma de conteudos autorizados.</span>
   <a href="./">Voltar ao site</a>
   <a href="sobre">Sobre</a>
-  <a href="termos">Termos de uso</a>
+  <a href="termos">Termos de Servico</a>
   <a href="contato">Contato</a>
   <a href="excluir-conta">Excluir conta</a>
 </footer>

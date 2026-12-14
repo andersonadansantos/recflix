@@ -59,6 +59,7 @@ const App = (() => {
     googleClientId: '',
     googleLogin: false,
     facebookLogin: false,
+    facebookAppId: '',
     ads: null,
   };
   const app = document.getElementById('app');
@@ -80,6 +81,7 @@ const App = (() => {
     State.googleClientId = s.google_client_id || '';
     State.googleLogin = !!s.google_login && !!State.googleClientId;
     State.facebookLogin = !!s.facebook_login;
+    State.facebookAppId = s.facebook_app_id || '';
     API.setCsrf(State.csrf);
     document.title = `${State.siteName} — Filmes, séries e TV ao vivo`;
   }
@@ -117,6 +119,7 @@ const App = (() => {
       const params = new URLSearchParams(location.search);
       if (params.get('reset')) State.resetToken = params.get('reset');
       await refreshSession();
+      loadFacebookSdk();
       await loadAds();
       // Aviso informativo de cookies: aparece uma vez por navegador.
       if (adConsent() === '') showConsentBar();
@@ -475,6 +478,29 @@ const App = (() => {
   const FB_BACK_KEY = 'recflix-fb-back';
 
   const FACEBOOK_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#1877F2" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>';
+
+  /** Carrega o SDK do Facebook (login e eventos). So roda com App ID configurado. */
+  function loadFacebookSdk() {
+    if (!State.facebookAppId || document.getElementById('facebook-jssdk')) return;
+    window.fbAsyncInit = function () {
+      // eslint-disable-next-line no-undef
+      FB.init({
+        appId: State.facebookAppId,
+        cookie: true,
+        xfbml: true,
+        version: 'v19.0',
+      });
+      // eslint-disable-next-line no-undef
+      FB.AppEvents.logPageView();
+    };
+    const js = document.createElement('script');
+    js.id = 'facebook-jssdk';
+    js.async = true;
+    js.src = 'https://connect.facebook.net/en_US/sdk.js';
+    const first = document.getElementsByTagName('script')[0];
+    if (first && first.parentNode) first.parentNode.insertBefore(js, first);
+    else document.head.appendChild(js);
+  }
 
   /** Botao "Continuar com o Facebook". O login acontece no servidor (OAuth). */
   function facebookAuthBlock(error, mode) {

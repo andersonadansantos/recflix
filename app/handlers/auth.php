@@ -25,6 +25,7 @@ function handle_auth(string $action, string $method): void
             'google_client_id' => GoogleAuth::enabled() ? GoogleAuth::clientId() : '',
             'google_login' => GoogleAuth::enabled(),
             'facebook_login' => FacebookAuth::enabled(),
+            'facebook_app_id' => FacebookAuth::appId(),
             'plan' => $access['plan'] ? Plans::publicRow($access['plan']) : null,
             'is_paid' => $access['is_paid'],
             'show_ads' => $access['show_ads'],

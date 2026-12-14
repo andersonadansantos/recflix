@@ -38,7 +38,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <div class="doc-nav">
     <a href="sobre">Sobre</a>
     <a href="contato">Contato</a>
-    <a href="termos">Termos de uso</a>
+    <a href="termos">Termos de Servico</a>
     <a href="politica-de-privacidade">Privacidade</a>
   </div>
 
@@ -72,7 +72,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <footer class="footer" style="max-width:900px;margin:0 auto;padding:0 20px 40px">
   <span><?= htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8') ?> — plataforma de conteudos autorizados.</span>
   <a href="./">Voltar ao site</a>
-  <a href="termos">Termos de uso</a>
+  <a href="termos">Termos de Servico</a>
   <a href="contato">Contato</a>
   <a href="politica-de-privacidade">Privacidade</a>
 </footer>
