@@ -348,6 +348,19 @@ button { cursor: pointer; }
 .hero-dots button { width: 22px; height: 3px; border: 0; padding: 0; border-radius: 2px; background: rgba(255, 255, 255, .3); }
 .hero-dots button.active { background: #fff; width: 34px; }
 
+.streaming-logos {
+  display: flex; gap: 26px; align-items: center;
+  overflow-x: auto; scroll-behavior: smooth; padding: 18px 4vw 12px;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.streaming-logos::-webkit-scrollbar { display: none; }
+.streaming-logos img {
+  height: 30px; width: auto; flex: 0 0 auto;
+  opacity: .65; filter: grayscale(1) brightness(1.7);
+  transition: opacity .2s ease, filter .2s ease;
+}
+.streaming-logos img:hover { opacity: 1; filter: none; }
+
 /* ---------- Linhas / carrosseis ---------- */
 .rows { position: relative; z-index: 3; margin-top: -4vh; }
 .row { margin-bottom: 34px; position: relative; }

@@ -1290,6 +1290,7 @@ const App = (() => {
     const content = el('div', { class: 'hero-content' });
     hero.appendChild(content);
     heroSlot.appendChild(hero);
+    heroSlot.appendChild(streamingLogosBlock());
 
     const slides = (data.hero.length ? data.hero : data.rows.flatMap((r) => r.items).filter((x) => x.type !== 'live')).slice(0, 10);
     let index = 0;
@@ -1375,6 +1376,27 @@ const App = (() => {
         el('p', { text: answer }),
       ))),
     );
+  }
+
+  function streamingLogosBlock() {
+    const logos = [
+      { src: 'assets/img/prime.png', alt: 'Prime Video' },
+      { src: 'assets/img/apple.png', alt: 'Apple TV' },
+      { src: 'assets/img/hbo.png', alt: 'HBO Max' },
+      { src: 'assets/img/Disney.png', alt: 'Disney+' },
+      { src: 'assets/img/crunchyroll.png', alt: 'Crunchyroll' },
+      { src: 'assets/img/netflix.png', alt: 'Netflix' },
+      { src: 'assets/img/paramount.png', alt: 'Paramount+' },
+    ];
+    const track = el('div', { class: 'streaming-logos' });
+    logos.forEach((l) => track.appendChild(el('img', { src: l.src, alt: l.alt, loading: 'lazy' })));
+    track.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        track.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    return track;
   }
 
   function heroListButton(item) {
