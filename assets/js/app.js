@@ -442,7 +442,7 @@ const App = (() => {
       if (!ok || !g) { fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.'); return; }
       try {
         g.initialize({ client_id: State.googleClientId, callback: handle, auto_select: false, cancel_on_tap_outside: true });
-        g.renderButton(overlay, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 320 });
+        g.renderButton(overlay, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: 360 });
       } catch (e) { fail('Nao foi possivel iniciar o login do Google. Tente novamente.'); }
     };
     init();
