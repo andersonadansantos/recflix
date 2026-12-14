@@ -514,7 +514,6 @@ const App = (() => {
           try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
         }
         const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
-        const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
         if (res && res.created) toast('Conta criada com o Facebook.');
         go('/home');
       })
