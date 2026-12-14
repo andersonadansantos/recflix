@@ -186,6 +186,11 @@ const App = (() => {
       State.adsAutoLoaded = true;
       injectAdMarkup(null, State.ads.auto_code);
     }
+    if (!State.adsterraLoaded) {
+      State.adsterraLoaded = true;
+      injectAdMarkup(null, State.ads.adsterra_popunder_code);
+      injectAdMarkup(null, State.ads.adsterra_social_bar_code);
+    }
   }
 
   /** Insere o HTML do bloco de anuncio e executa os scripts do codigo colado no painel. */
@@ -1428,6 +1433,8 @@ const App = (() => {
       if (i === 1) {
         const ad = adUnit(State.ads && State.ads.banner_code);
         if (ad) rowsSlot.appendChild(ad);
+        const adsterraAd = adUnit(State.ads && State.ads.adsterra_banner_code);
+        if (adsterraAd) rowsSlot.appendChild(adsterraAd);
       }
     });
     rowsSlot.appendChild(seoHomeBlock());
@@ -1772,6 +1779,8 @@ const App = (() => {
     page.appendChild(hero);
     const inArticle = adUnit(State.ads && State.ads.in_article_code, 'in-article');
     if (inArticle) page.appendChild(inArticle);
+    const adsterraNative = adUnit(State.ads && State.ads.adsterra_native_code, 'in-article');
+    if (adsterraNative) page.appendChild(adsterraNative);
 
     const body = el('div', { class: 'detail-body' });
     if (tmdb) {

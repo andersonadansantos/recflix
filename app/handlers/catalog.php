@@ -471,6 +471,10 @@ function handle_catalog(string $action, string $method): void
             'auto_code' => $on ? cat_setting('adsense_auto_code') : '',
             'banner_code' => $on ? cat_setting('adsense_banner_code') : '',
             'in_article_code' => $on ? cat_setting('adsense_in_article_code') : '',
+            'adsterra_banner_code' => $on ? cat_setting('adsterra_banner_code') : '',
+            'adsterra_popunder_code' => $on ? cat_setting('adsterra_popunder_code') : '',
+            'adsterra_social_bar_code' => $on ? cat_setting('adsterra_social_bar_code') : '',
+            'adsterra_native_code' => $on ? cat_setting('adsterra_native_code') : '',
         ]);
         return;
     }
@@ -879,6 +883,10 @@ function handle_catalog(string $action, string $method): void
                     'adsense_auto_code' => cat_setting('adsense_auto_code'),
                     'adsense_banner_code' => cat_setting('adsense_banner_code'),
                     'adsense_in_article_code' => cat_setting('adsense_in_article_code'),
+                    'adsterra_banner_code' => cat_setting('adsterra_banner_code'),
+                    'adsterra_popunder_code' => cat_setting('adsterra_popunder_code'),
+                    'adsterra_social_bar_code' => cat_setting('adsterra_social_bar_code'),
+                    'adsterra_native_code' => cat_setting('adsterra_native_code'),
                 ];
             }
         }
