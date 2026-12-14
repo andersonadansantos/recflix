@@ -45,6 +45,7 @@ $termsUpdated = trim((string) ($settings['privacy_updated_at'] ?? '')) ?: '14/12
     <a href="contato">Contato</a>
     <a href="termos">Termos de Servico</a>
     <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
     <a href="excluir-conta">Excluir conta</a>
   </div>
 
@@ -155,6 +156,7 @@ $termsUpdated = trim((string) ($settings['privacy_updated_at'] ?? '')) ?: '14/12
   <a href="sobre">Sobre</a>
   <a href="contato">Contato</a>
   <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
   <a href="excluir-conta">Excluir conta</a>
 </footer>
 </body>

@@ -17,6 +17,7 @@ $pages = [
     'termos' => __DIR__ . '/termos.php',
     'contato' => __DIR__ . '/contato.php',
     'politica-de-privacidade' => __DIR__ . '/privacy.php',
+    'exclusao-de-dados' => __DIR__ . '/exclusao-de-dados.php',
 ];
 
 header('Content-Type: application/xml; charset=utf-8');

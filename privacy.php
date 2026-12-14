@@ -156,6 +156,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 
   <h2 id="exclusao">10. Exclusao de conta e dados</h2>
   <p>O usuario pode excluir a conta dentro da plataforma (Minha Conta → Conta e sessao → Excluir minha conta) ou pela pagina externa <?php echo htmlspecialchars($appName, ENT_QUOTES, 'UTF-8'); ?>/excluir-conta. A exclusao e permanente e remove dados pessoais e preferencias. Registros financeiros necessarios podem ser retidos de forma anonimizada.</p>
+  <p>O passo a passo, com a lista dos dados apagados e dos dados mantidos por lei, esta na pagina <a href="exclusao-de-dados">Como excluir seus dados</a>.</p>
   <p>A exclusao da conta Recflix nao cancela automaticamente uma assinatura cobrada pela Google Play ou pelo Mercado Pago. O usuario deve cancelar a assinatura no respectivo gateway, quando aplicavel.</p>
 
   <h2>11. Informacoes retidas por obrigacao legal</h2>
@@ -186,6 +187,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <a href="termos">Termos de Servico</a>
   <a href="contato">Contato</a>
   <a href="excluir-conta">Excluir conta</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
 </footer>
 </body>
 </html>

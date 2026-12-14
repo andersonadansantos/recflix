@@ -42,6 +42,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
     <a href="contato">Contato</a>
     <a href="termos">Termos de Servico</a>
     <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
   </div>
 
   <h1>Contato</h1>
@@ -78,6 +79,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <a href="sobre">Sobre</a>
   <a href="termos">Termos de Servico</a>
   <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
 </footer>
 </body>
 </html>

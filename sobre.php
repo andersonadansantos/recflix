@@ -40,6 +40,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
     <a href="contato">Contato</a>
     <a href="termos">Termos de Servico</a>
     <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
   </div>
 
   <h1>O que e a <?= htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8') ?></h1>
@@ -75,6 +76,7 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
   <a href="termos">Termos de Servico</a>
   <a href="contato">Contato</a>
   <a href="politica-de-privacidade">Privacidade</a>
+  <a href="exclusao-de-dados">Excluir meus dados</a>
 </footer>
 </body>
 </html>

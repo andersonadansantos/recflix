@@ -1260,6 +1260,7 @@ const App = (() => {
       el('a', { href: 'termos', text: 'Termos' }),
       el('a', { href: 'contato', text: 'Contato' }),
       el('a', { href: 'politica-de-privacidade', text: 'Privacidade' }),
+      el('a', { href: 'exclusao-de-dados', text: 'Excluir meus dados' }),
       el('button', { class: 'footer-tv', type: 'button', text: State.tvMode ? 'Sair do modo TV' : 'Modo TV', onclick: () => setTvMode(!State.tvMode) }),
       el('span', { style: 'margin-left:auto', text: 'Use apenas fontes com autorizacao de distribuicao.' }),
     );
@@ -1986,8 +1987,9 @@ const App = (() => {
         el('a', { class: 'btn btn-ghost', href: '#/history', text: 'Ver historico' }),
         State.user.role !== 'user' ? el('a', { class: 'btn btn-ghost', href: 'admin', text: 'Painel administrativo' }) : null,
       ),
-      el('div', { style: 'margin-top:16px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px' },
+      el('div', { style: 'margin-top:16px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center' },
         el('button', { class: 'btn btn-danger', type: 'button', text: 'Excluir minha conta', onclick: () => openDeleteAccountModal() }),
+        el('a', { class: 'btn btn-ghost', href: 'exclusao-de-dados', text: 'Como excluir meus dados' }),
       ),
     ));
   }
