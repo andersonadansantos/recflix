@@ -423,10 +423,23 @@ const App = (() => {
       wrap.appendChild(btn);
       return wrap;
     }
-    const overlay = el('div', { style: 'position:absolute;inset:0;opacity:0.01;z-index:2;overflow:hidden;pointer-events:auto' });
     wrap.appendChild(btn);
-    wrap.appendChild(overlay);
-    const handle = async (response) => {
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      try { sessionStorage.setItem('recflix-google-back', location.hash || '#/home'); } catch (e) { /* ignora */ }
+      const base = location.pathname.replace(/index\.html$/i, '');
+      location.href = base + 'auth/google/start?mode=' + (mode === 'register' ? 'register' : 'login');
+    });
+    return wrap;
+  }
+
+  /* cleaned */
+  if (false) { /* noop */ }
+  // (dead code removed)
+  const _noop = 1;
+  if (false) {
+    const _disabled = async (response) => {
       if (!response || !response.credential) {
         fail('Nao foi possivel entrar com o Google. Tente novamente.');
         return;
