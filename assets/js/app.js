@@ -459,7 +459,7 @@ const App = (() => {
         box.appendChild(slot);
         window.google.accounts.id.renderButton(slot, {
           type: 'standard',
-          theme: 'outline',
+          theme: 'filled_black',
           size: 'medium',
           text: mode === 'register' ? 'signup_with' : 'continue_with',
           shape: 'pill',

@@ -185,13 +185,13 @@ button { cursor: pointer; }
 .google-btn {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: 100%; height: 40px; padding: 0 18px; border-radius: 999px; cursor: pointer;
-  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 100%);
-  color: #1f1f1f; border: 1px solid rgba(0, 0, 0, .12);
+  background: linear-gradient(180deg, #1c1c1c 0%, #0a0a0a 100%);
+  color: #ffffff; border: 1px solid rgba(255, 255, 255, .12);
   font: inherit; font-weight: 500; font-size: 14px; letter-spacing: .01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .3);
   transition: background .18s, box-shadow .2s, transform .12s, filter .18s;
 }
-.google-auth:hover .google-btn { filter: brightness(1.02); box-shadow: 0 2px 4px rgba(0, 0, 0, .22), 0 8px 20px rgba(0, 0, 0, .22); }
+.google-auth:hover .google-btn { filter: brightness(1.12); box-shadow: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .38); }
 .google-auth:active .google-btn { transform: scale(.988); }
 .google-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .google-btn-logo { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; }
@@ -203,13 +203,13 @@ button { cursor: pointer; }
 .fb-btn {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: 100%; height: 40px; padding: 0 18px; border-radius: 999px; cursor: pointer;
-  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 100%);
-  color: #12233b; border: 1px solid rgba(0, 0, 0, .12);
+  background: linear-gradient(180deg, #1c1c1c 0%, #0a0a0a 100%);
+  color: #ffffff; border: 1px solid rgba(255, 255, 255, .12);
   font: inherit; font-weight: 500; font-size: 14px; letter-spacing: .01em;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .3);
   transition: background .18s, box-shadow .2s, transform .12s, filter .18s, opacity .2s;
 }
-.fb-btn:hover { filter: brightness(1.02); box-shadow: 0 2px 4px rgba(0, 0, 0, .22), 0 8px 20px rgba(0, 0, 0, .22); }
+.fb-btn:hover { filter: brightness(1.12); box-shadow: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .38); }
 .fb-btn:active { transform: scale(.988); }
 .fb-btn:focus-visible { outline: 2px solid #1877F2; outline-offset: 3px; }
 .fb-btn[disabled] { opacity: .7; cursor: progress; }
