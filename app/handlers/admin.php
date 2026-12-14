@@ -932,14 +932,16 @@ function handle_admin(string $action, string $method): void
                 $out[$r['k']] = $r['v'];
             }
             // O App Secret nunca volta para o navegador. So informamos se ja existe.
-            $secretSet = trim((string) ($out['facebook_app_secret'] ?? '')) !== '';
-            unset($out['facebook_app_secret']);
+            $fbSecretSet = trim((string) ($out['facebook_app_secret'] ?? '')) !== '';
+            $gSecretSet = trim((string) ($out['google_client_secret'] ?? '')) !== '';
+            unset($out['facebook_app_secret'], $out['google_client_secret']);
             Http::ok([
                 'settings' => $out,
                 'intervals' => Config::get('intervals'),
                 'dev' => (bool) Config::get('app.dev'),
                 'facebook_redirect_uri' => FacebookAuth::redirectUri(),
-                'facebook_secret_set' => $secretSet,
+                'facebook_secret_set' => $fbSecretSet,
+                'google_secret_set' => $gSecretSet,
             ]);
             return;
         }
@@ -948,7 +950,7 @@ function handle_admin(string $action, string $method): void
             'site_name', 'kids_max_age', 'auto_sync_enabled', 'default_interval_hours',
             'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
-            'google_login_enabled', 'google_client_id',
+            'google_login_enabled', 'google_client_id', 'google_client_secret',
             'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
             'trakt_enabled', 'trakt_client_id', 'trakt_cache_minutes',
         ];
@@ -965,6 +967,9 @@ function handle_admin(string $action, string $method): void
                 }
                 // App Secret em branco mantem o segredo ja salvo.
                 if ($key === 'facebook_app_secret' && trim($value) === '') {
+                    continue;
+                }
+                if ($key === 'google_client_secret' && trim($value) === '') {
                     continue;
                 }
                 if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9_-]{10,80}$/', $value)) {

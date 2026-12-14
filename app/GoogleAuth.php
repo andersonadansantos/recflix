@@ -12,6 +12,12 @@ class GoogleAuth
         return $value !== null ? trim((string) $value) : '';
     }
 
+    public static function clientSecret(): string
+    {
+        $value = Db::val('SELECT v FROM settings WHERE k = ?', ['google_client_secret']);
+        return $value !== null ? trim((string) $value) : '';
+    }
+
     public static function redirectUri(): string
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -24,7 +30,7 @@ class GoogleAuth
 
     public static function enabled(): bool
     {
-        if (self::clientId() === '') {
+        if (self::clientId() === '' || self::clientSecret() === '') {
             return false;
         }
         $flag = Db::val('SELECT v FROM settings WHERE k = ?', ['google_login_enabled']);
@@ -110,6 +116,7 @@ class GoogleAuth
         }
         $post = http_build_query([
             'client_id' => self::clientId(),
+            'client_secret' => self::clientSecret(),
             'code' => $code,
             'code_verifier' => $verifier,
             'grant_type' => 'authorization_code',

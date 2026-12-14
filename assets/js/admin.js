@@ -1472,6 +1472,7 @@ const AdminApp = (() => {
     const interval = el('select', { class: 'select' }, ...[1, 6, 12, 24].map((v) => el('option', { value: v, text: `A cada ${v} hora${v > 1 ? 's' : ''}`, selected: Number(s.default_interval_hours) === v })));
     const googleLogin = el('input', { type: 'checkbox', checked: s.google_login_enabled !== '0' });
     const googleClientId = el('input', { class: 'input', value: s.google_client_id || '', placeholder: '000000000000-xxxxxxxx.apps.googleusercontent.com' });
+    const googleClientSecret = el('input', { class: 'input', type: 'password', value: '', autocomplete: 'new-password', placeholder: data.google_secret_set ? 'Configurado. Deixe vazio para manter.' : 'Client Secret do Google' });
     const facebookLogin = el('input', { type: 'checkbox', checked: s.facebook_login_enabled !== '0' });
     const facebookAppId = el('input', { class: 'input', value: s.facebook_app_id || '', placeholder: '1234567890123456' });
     const facebookSecret = el('input', { class: 'input', type: 'password', value: '', autocomplete: 'new-password', placeholder: data.facebook_secret_set ? 'Configurado. Deixe vazio para manter.' : 'App Secret do Facebook' });
@@ -1506,6 +1507,7 @@ const AdminApp = (() => {
         };
         // Segredo vazio mantem o valor atual, sem apagar o que ja foi salvo.
         if (facebookSecret.value.trim() !== '') payload.facebook_app_secret = facebookSecret.value.trim();
+        if (googleClientSecret.value.trim() !== '') payload.google_client_secret = googleClientSecret.value.trim();
         const res = await API.post('admin/settings', payload);
         toast(res.message);
       } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
@@ -1528,7 +1530,9 @@ const AdminApp = (() => {
       el('div', { class: 'form-grid' },
         el('div', { class: 'field' }, el('label', { class: 'checkbox-line' }, googleLogin, 'Ativar botao "Entrar com Google" no login e no cadastro')),
         el('div', { class: 'field' }, el('label', { text: 'Client ID do Google (OAuth 2.0 Web)' }), googleClientId),
+        el('div', { class: 'field' }, el('label', { text: 'Client Secret do Google' }), googleClientSecret),
       ),
+      el('div', { class: 'form-help', style: 'margin-top:8px' }, 'No Google Cloud Console, adicione tambem a URI de retorno em "URIs de redirecionamento autorizados": https://recflix.com.br/auth/google/callback. O Client Secret fica na pagina de credenciais do OAuth.'),
       el('div', { class: 'form-help', style: 'margin-top:8px' }, 'Crie o Client ID no Google Cloud Console em APIs e servicos > Credenciais > ID do cliente OAuth. Adicione a origem do site em "Origens JavaScript autorizadas".'),
       el('div', { class: 'divider' }),
       el('h2', { text: 'Login com Facebook' }),

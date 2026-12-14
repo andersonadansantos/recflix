@@ -423,43 +423,13 @@ const App = (() => {
       wrap.appendChild(btn);
       return wrap;
     }
-    const handle = async (response) => {
-      if (!response || !response.credential) {
-        fail('Nao foi possivel entrar com o Google. Tente novamente.');
-        return;
-      }
-      btn.disabled = true;
-      btn.classList.add('is-loading');
-      try {
-        const res = await API.post('auth/google', { credential: response.credential });
-        await refreshSession();
-        State.resetToken = null;
-        if (!State.profile && State.profiles && State.profiles.length) {
-          try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
-        }
-        const _mr = document.getElementById('modal-root'); if (_mr) _mr.innerHTML = '';
-        if (res && res.created) toast('Conta criada com o Google.');
-        go('/home');
-      } catch (err) {
-        fail(err.message);
-        btn.disabled = false;
-        btn.classList.remove('is-loading');
-      }
-    };
-    const init = async () => {
-      const ok = await loadGoogleScript();
-      const g = window.google && window.google.accounts && window.google.accounts.id;
-      if (!ok || !g) { fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.'); return; }
-      try {
-        g.initialize({ client_id: State.googleClientId, callback: handle, auto_select: false, cancel_on_tap_outside: true });
-      } catch (e) { fail('Nao foi possivel iniciar o login do Google. Verifique sua conexao.'); }
-    };
-    init();
     wrap.appendChild(btn);
     btn.addEventListener('click', () => {
-      const g = window.google && window.google.accounts && window.google.accounts.id;
-      if (!g) { fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.'); return; }
-      try { g.prompt(); } catch (e) { fail('Nao foi possivel abrir o login do Google. Tente novamente.'); }
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      try { sessionStorage.setItem('recflix-google-back', location.hash || '#/home'); } catch (e) { /* ignora */ }
+      const base = location.pathname.replace(/index\.html$/i, '');
+      location.href = base + 'auth/google/start?mode=' + (mode === 'register' ? 'register' : 'login');
     });
     return wrap;
   }
