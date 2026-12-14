@@ -375,11 +375,9 @@ const App = (() => {
   function googleAuthBlock(error, onSuccess, mode) {
     const wrap = el('div', { class: 'google-auth' });
     const box = el('div', { class: 'google-auth-wrap' });
-    const slot = el('div', { class: 'google-slot' });
     const label = mode === 'register' ? 'Cadastrar com o Google' : 'Continuar com o Google';
-    // Botao desenhado pelo site. Ele aparece primeiro e sai da tela quando o
-    // botao oficial do Google carrega, para o clique cair sempre no botao real.
-    const btn = el('button', { class: 'google-btn', type: 'button', tabindex: '-1', 'aria-hidden': 'true' },
+    // Botao proprio do site, com o mesmo estilo do botao do Facebook.
+    const btn = el('button', { class: 'google-btn', type: 'button', 'aria-label': label },
       el('span', { class: 'google-btn-logo', html: GOOGLE_LOGO }),
       el('span', { class: 'google-btn-label', text: label }));
     box.appendChild(btn);
@@ -389,16 +387,8 @@ const App = (() => {
       error.textContent = msg;
       error.classList.add('show');
     };
-    // Torna o botao do site clicavel quando o botao do Google nao esta por cima.
-    const makeClickable = (handler) => {
-      slot.remove();
-      btn.removeAttribute('aria-hidden');
-      btn.tabIndex = 0;
-      btn.setAttribute('aria-label', label);
-      btn.onclick = handler;
-    };
     if (!State.googleLogin) {
-      makeClickable(() => fail('Login com Google nao configurado. Avise o administrador.'));
+      btn.addEventListener('click', () => fail('Login com Google nao configurado. Avise o administrador.'));
       return wrap;
     }
     const handle = async (response) => {
@@ -417,37 +407,13 @@ const App = (() => {
         fail(err.message);
       }
     };
-    const tryPrompt = () => {
+    let initialized = false;
+    const ensureInit = () => {
       const g = window.google && window.google.accounts && window.google.accounts.id;
-      if (!g) {
-        fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
-        return;
-      }
+      if (!g) return false;
+      if (initialized) return true;
       try {
-        g.prompt();
-      } catch (e) {
-        fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
-      }
-    };
-    // Se o botao oficial nao aparecer (script bloqueado, extensao, rede),
-    // o botao do site continua visivel e abre o One Tap do Google.
-    const ensureVisible = () => {
-      if (!box.isConnected) return;
-      const rendered = slot.isConnected && slot.childElementCount > 0;
-      if (rendered) {
-        btn.style.display = 'none';
-        return;
-      }
-      btn.style.display = '';
-      makeClickable(tryPrompt);
-    };
-    loadGoogleScript().then((ok) => {
-      if (!ok || !box.isConnected) {
-        if (box.isConnected) makeClickable(() => fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.'));
-        return;
-      }
-      try {
-        window.google.accounts.id.initialize({
+        g.initialize({
           client_id: State.googleClientId,
           callback: handle,
           auto_select: false,
@@ -456,20 +422,27 @@ const App = (() => {
           use_fedcm_for_button: true,
           use_fedcm_for_prompt: true,
         });
-        box.appendChild(slot);
-        window.google.accounts.id.renderButton(slot, {
-          type: 'standard',
-          theme: 'filled_black',
-          size: 'medium',
-          text: mode === 'register' ? 'signup_with' : 'continue_with',
-          shape: 'pill',
-          logo_alignment: 'left',
-          width: Math.min(400, Math.max(240, Math.round(box.clientWidth || 300))),
-        });
-        ensureVisible();
-        setTimeout(ensureVisible, 1800);
-      } catch (e) {
-        makeClickable(tryPrompt);
+        initialized = true;
+        return true;
+      } catch (e) { return false; }
+    };
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      try {
+        const ok = await loadGoogleScript();
+        if (!ok || !ensureInit()) {
+          fail('Nao foi possivel carregar o login do Google. Verifique sua conexao.');
+          return;
+        }
+        try {
+          window.google.accounts.id.prompt();
+        } catch (e) {
+          fail('Nao foi possivel iniciar o login do Google. Tente novamente.');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('is-loading');
       }
     });
     return wrap;

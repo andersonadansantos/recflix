@@ -194,6 +194,8 @@ button { cursor: pointer; }
 .google-auth:hover .google-btn { filter: brightness(1.12); box-shadow: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 20px rgba(0, 0, 0, .38); }
 .google-auth:active .google-btn { transform: scale(.988); }
 .google-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.google-btn[disabled] { opacity: .7; cursor: progress; }
+.google-btn.is-loading .google-btn-label { opacity: .75; }
 .google-btn-logo { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; }
 .google-btn-logo svg { width: 18px; height: 18px; display: block; }
 .google-btn-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
