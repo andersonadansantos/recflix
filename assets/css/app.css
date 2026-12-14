@@ -349,9 +349,9 @@ button { cursor: pointer; }
 .hero-dots button.active { background: #fff; width: 34px; }
 
 .streaming-logos {
-  display: flex; gap: 26px; align-items: center;
-  overflow-x: auto; scroll-behavior: smooth; padding: 18px 4vw 12px;
-  scrollbar-width: none; -ms-overflow-style: none;
+  display: flex; gap: 26px; align-items: center; justify-content: space-between;
+  overflow-x: auto; scroll-behavior: smooth; padding: 18px 0 12px;
+  width: 100%; scrollbar-width: none; -ms-overflow-style: none;
 }
 .streaming-logos::-webkit-scrollbar { display: none; }
 .streaming-logos img {

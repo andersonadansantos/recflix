@@ -1387,6 +1387,7 @@ const App = (() => {
       { src: 'assets/img/crunchyroll.png', alt: 'Crunchyroll' },
       { src: 'assets/img/netflix.png', alt: 'Netflix' },
       { src: 'assets/img/paramount.png', alt: 'Paramount+' },
+      { src: 'assets/img/hulu.png', alt: 'Hulu' },
     ];
     const track = el('div', { class: 'streaming-logos' });
     logos.forEach((l) => track.appendChild(el('img', { src: l.src, alt: l.alt, loading: 'lazy' })));
