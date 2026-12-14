@@ -249,9 +249,9 @@ function handle_auth(string $action, string $method): void
 
     // ---------- Login / cadastro com Google (OAuth redirect + PKCE) ----------
     if ($action === 'auth/google/start') {
-        $base = GoogleAuth::redirectUri();
+        $base = GoogleAuth::siteBase();
         if (!GoogleAuth::enabled()) {
-            header('Location: ' . rtrim(str_replace('\\', '/', dirname($base)), '/') . '/?g_error=' . rawurlencode('Login com Google nao configurado. Avise o administrador.'), true, 302);
+            header('Location: ' . $base . '/?g_error=' . rawurlencode('Login com Google nao configurado. Avise o administrador.'), true, 302);
             exit;
         }
         $state = bin2hex(random_bytes(16));
@@ -261,7 +261,6 @@ function handle_auth(string $action, string $method): void
         $_SESSION['google_time'] = time();
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
         $redirectUri = GoogleAuth::redirectUri();
-        $siteBase = rtrim(str_replace('\\', '/', dirname($redirectUri)), '/');
         $params = [
             'client_id' => GoogleAuth::clientId(),
             'redirect_uri' => $redirectUri,
@@ -276,7 +275,7 @@ function handle_auth(string $action, string $method): void
     }
 
     if ($action === 'auth/google/callback') {
-        $base = rtrim(str_replace('\\', '/', dirname(GoogleAuth::redirectUri())), '/');
+        $base = GoogleAuth::siteBase();
         $back = static function (string $message) use ($base): void {
             header('Location: ' . $base . '/?g_error=' . rawurlencode($message), true, 302);
             exit;

@@ -18,14 +18,19 @@ class GoogleAuth
         return $value !== null ? trim((string) $value) : '';
     }
 
-    public static function redirectUri(): string
+    public static function siteBase(): string
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         $scheme = $https ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-        return $scheme . '://' . $host . $base . '/auth/google/callback';
+        return $scheme . '://' . $host . $base;
+    }
+
+    public static function redirectUri(): string
+    {
+        return self::siteBase() . '/auth/google/callback';
     }
 
     public static function enabled(): bool
