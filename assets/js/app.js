@@ -1148,7 +1148,7 @@ const App = (() => {
     const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
     const check = async () => {
       try {
-        const st = await API.get('subscription/status');
+        const st = await API.post('subscription/pix/status', { payment_id: res.payment_id });
         if (st && st.is_paid) {
           stopPoll();
           // Confirma o pagamento no modal com um check de pago.
@@ -1170,7 +1170,7 @@ const App = (() => {
         }
       } catch (e) { /* ignore */ }
     };
-    poll = setInterval(check, 3000);
+    poll = setInterval(check, 2000);
 
     const { close } = modal({
       title: 'Pagar com Pix',

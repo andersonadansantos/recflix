@@ -1173,6 +1173,47 @@ function handle_catalog(string $action, string $method): void
         return;
     }
 
+        // ---------------- Consulta status Pix (frontend) ----------------
+    if ($action === 'subscription/pix/status') {
+        $user = Auth::requireUser();
+        $paymentId = (int) Http::input($body, 'payment_id', 0);
+        if ($paymentId <= 0) {
+            $paymentId = (int) ($_GET['payment_id'] ?? 0);
+        }
+        $payment = Db::one('SELECT * FROM payments WHERE id = ? AND user_id = ?', [$paymentId, (int) $user['id']]);
+        if (!$payment) {
+            Http::fail('Pagamento nao encontrado.', 404, 'not_found');
+        }
+        if ((string) $payment['status'] !== 'approved') {
+            $mpId = (string) ($payment['mp_payment_id'] ?? '');
+            if ($mpId !== '') {
+                try {
+                    $mpPayment = MercadoPago::getPayment($mpId);
+                    $status = (string) ($mpPayment['status'] ?? '');
+                    if ($status !== '') {
+                        Db::update('payments', [
+                            'mp_payment_id' => (string) ($mpPayment['id'] ?? $mpId),
+                            'status' => $status,
+                        ], 'id = ?', [$paymentId]);
+                        if ($status === 'approved' && empty($payment['processed_at'])) {
+                            $amount = (float) ($mpPayment['transaction_amount'] ?? $payment['amount']);
+                            Plans::activatePaid((int) $payment['user_id'], (int) $payment['plan_id'], $paymentId, $amount > 0 ? $amount : (float) $payment['amount']);
+                            $payment['processed_at'] = date('Y-m-d H:i:s');
+                        }
+                    }
+                } catch (Throwable $e) {
+                    Auth::log(null, 'warning', 'Falha ao consultar Pix no MP: ' . $e->getMessage());
+                }
+            }
+        }
+        $access = Plans::current((int) $user['id']);
+        Http::ok([
+            'is_paid' => $access['is_paid'],
+            'plan' => $access['plan'] ? Plans::publicRow($access['plan']) : null,
+        ]);
+        return;
+    }
+
         // ---------------- Webhook Mercado Pago (publico) ----------------
     if ($action === 'webhook/mercadopago') {
         // Le o corpo bruto.
