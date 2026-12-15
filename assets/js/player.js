@@ -131,9 +131,10 @@ const Player = (() => {
   const BANNER_INTERVAL_MS = 30 * 60 * 1000;
   const BANNER_CLOSE_DELAY_MS = 5000;
 
-  /** Conta so o tempo com o video rodando; depois de cada fechamento, espera mais 30 min. */
+  /** Primeira exibicao ao abrir o player; depois repete a cada 30 min de video rodando. */
   function startBannerSchedule() {
     if (!st || !st.banner || st.banner.timer) return;
+    showBanner();
     let last = Date.now();
     st.banner.timer = setInterval(() => {
       const now = Date.now();
