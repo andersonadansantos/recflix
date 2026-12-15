@@ -943,6 +943,7 @@ button { cursor: pointer; }
 
 /* ---------- Transmissao (Cast) ---------- */
 .cast-btn.active { color: var(--red); filter: drop-shadow(0 0 6px rgba(229, 9, 20, .7)); }
+.tv-help-steps { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 8px; color: #ddd; font-size: 14px; line-height: 1.45; }
 
 
 /* ---------- Banner dentro do player ---------- */

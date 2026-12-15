@@ -70,9 +70,9 @@ defina `RECFLIX_DICEBEAR_URL` no `.env` com outra URL.
 
 ## Espelhar na TV
 
-O icone de TV da home tenta abrir direto o seletor de TV do aparelho, sem
-modal e sem passo a passo. Usa o Remote Playback do video em reproducao e,
-se nao existir, a Presentation API do Chrome no Android. O navegador nao
-libera o espelhamento de tela do celular por codigo: no iPhone/iPad e no
-Android o usuario usa o Centro de Controle ou as Configuracoes rapidas.
-Nada e instalado na VPS e nao ha agente local.
+O icone de TV da home tenta abrir direto o seletor de TV do aparelho. Usa o
+Remote Playback do video em reproducao e, se nao existir, a Presentation API
+do Chrome no Android. Se o navegador nao permitir (ele nao libera o
+espelhamento de tela do celular por codigo), abre um modal curto com os
+passos de Android e iPhone/iPad. Se o usuario cancelar o seletor, nada mais
+aparece. Nada e instalado na VPS e nao ha agente local.
