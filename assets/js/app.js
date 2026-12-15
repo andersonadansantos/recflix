@@ -1198,10 +1198,39 @@ const App = (() => {
     { id: 'movies', label: 'Filmes', href: '#/movies' },
     { id: 'series', label: 'Series', href: '#/series' },
     { id: 'live', label: 'Ao vivo', href: '#/live' },
-    { id: 'tv', label: 'TV', href: 'tv.php' },
+    { id: 'tv', label: 'TV', href: 'tv.php', cast: true },
     { id: 'mylist', label: 'Minha lista', href: '#/mylist' },
     { id: 'plans', label: 'Planos', href: '#/plans' },
   ];
+
+  /** Conteudos da home disponiveis para transmitir: continuar assistindo, destaques e linhas. */
+  function homeCastItems(data) {
+    const out = [];
+    const seen = new Set();
+    const add = (item) => {
+      if (!item || !item.id || seen.has(item.id)) return;
+      seen.add(item.id);
+      out.push(item);
+    };
+    const rows = (data && data.rows) || [];
+    rows.filter((r) => r.kind === 'continue').forEach((r) => (r.items || []).forEach(add));
+    ((data && data.hero) || []).forEach(add);
+    rows.forEach((r) => (r.items || []).forEach(add));
+    return out.slice(0, 40);
+  }
+
+  /** Icone de TV da home: abre "Transmitir para TV" (Google Cast primeiro, DLNA como alternativa). */
+  async function openHomeCast() {
+    if (typeof CastTV === 'undefined') { location.href = 'tv.php'; return; }
+    if (!ensureCanPlay(() => openHomeCast())) return;
+    let data = State.home;
+    if (!data) {
+      try { data = await API.get('home'); State.home = data; } catch (err) { toast(err.message, 'error'); return; }
+    }
+    const items = homeCastItems(data);
+    if (!items.length) { toast('Nenhum conteudo disponivel para transmitir.', 'info'); return; }
+    CastTV.open({ items });
+  }
 
   function closeProfileMenu() {
     const menu = document.querySelector('.profile-menu');
@@ -1210,7 +1239,12 @@ const App = (() => {
 
   function buildTopbar(active, searchValue = '') {
     const nav = el('nav', { class: 'main-nav', 'aria-label': 'Navegacao principal' });
-    NAV.forEach((n) => nav.appendChild(el('a', { href: n.href, class: active === n.id ? 'active' : '', text: n.label })));
+    NAV.forEach((n) => nav.appendChild(el('a', {
+      href: n.href,
+      class: active === n.id ? 'active' : '',
+      text: n.label,
+      onclick: n.cast ? (e) => { e.preventDefault(); openHomeCast(); } : null,
+    })));
 
     const input = el('input', { type: 'search', placeholder: 'Buscar filmes, series, canais', value: searchValue, 'aria-label': 'Pesquisar' });
     const searchForm = el('form', { class: 'search-box', role: 'search' },
@@ -1284,10 +1318,14 @@ const App = (() => {
       { id: 'movies', label: 'Filmes', href: '#/movies', icon: ICONS.film },
       { id: 'series', label: 'Series', href: '#/series', icon: ICONS.series },
       { id: 'live', label: 'Ao vivo', href: '#/live', icon: ICONS.tv },
-      { id: 'tv', label: 'TV', href: 'tv.php', icon: ICONS.cast },
+      { id: 'tv', label: 'TV', href: 'tv.php', icon: ICONS.cast, cast: true },
       { id: 'mylist', label: 'Minha lista', href: '#/mylist', icon: ICONS.list },
     ];
-    items.forEach((i) => nav.appendChild(el('a', { href: i.href, class: active === i.id ? 'active' : '' }, el('span', { html: i.icon }), el('span', { text: i.label }))));
+    items.forEach((i) => nav.appendChild(el('a', {
+      href: i.href,
+      class: active === i.id ? 'active' : '',
+      onclick: i.cast ? (e) => { e.preventDefault(); openHomeCast(); } : null,
+    }, el('span', { html: i.icon }), el('span', { text: i.label }))));
     return nav;
   }
 
@@ -1340,6 +1378,7 @@ const App = (() => {
     }
     clear(heroSlot);
     clear(rowsSlot);
+    State.home = data;
 
     if (data.empty && data.rows.length === 0) {
       heroSlot.appendChild(el('div', { style: 'padding-top:calc(var(--header-h) + 30px)' },

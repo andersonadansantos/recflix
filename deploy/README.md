@@ -67,3 +67,20 @@ docker run -d --name recflix-dicebear --restart unless-stopped \
 No computador local (XAMPP), a mesma API roda com Node em
 `http://127.0.0.1:3100` usando `tools/dicebear-local.cmd`. Se necesario,
 defina `RECFLIX_DICEBEAR_URL` no `.env` com outra URL.
+
+## Transmitir para TV (Cast)
+
+O icone de TV da home abre o modal "Transmitir para TV". O Google Cast e a
+primeira opcao e usa o Cast SDK no proprio navegador (Chrome com HTTPS).
+
+O DLNA e a alternativa e precisa de um agente local, porque o navegador nao
+consegue descobrir aparelhos da rede sozinho. O agente roda no computador
+ligado a mesma rede da TV, sem dependencias:
+
+```bash
+node tools/dlna-agent.js
+```
+
+No Windows, use `tools/dlna-local.cmd`. O agente escuta apenas em
+`http://127.0.0.1:3210`, descobre TVs DLNA por SSDP e envia o video por
+AVTransport. Nada e instalado na VPS para o DLNA.
