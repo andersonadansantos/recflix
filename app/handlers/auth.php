@@ -614,7 +614,7 @@ function handle_auth(string $action, string $method): void
             Http::fail('Informe o nome do perfil.', 422, 'validation');
         }
         $avatar = (string) Http::input($body, 'avatar', 'red');
-        if (!in_array($avatar, AVATARS, true)) {
+        if (!Avatars::valid($avatar)) {
             $avatar = 'red';
         }
         $isKids = !empty($body['is_kids']) ? 1 : 0;
@@ -640,7 +640,7 @@ function handle_auth(string $action, string $method): void
             Http::fail('Informe o nome do perfil.', 422, 'validation');
         }
         $avatar = (string) Http::input($body, 'avatar', $profile['avatar']);
-        if (!in_array($avatar, AVATARS, true)) {
+        if (!Avatars::valid($avatar)) {
             $avatar = $profile['avatar'];
         }
         $data = [

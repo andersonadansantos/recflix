@@ -818,21 +818,59 @@ const App = (() => {
     ageField.style.display = profile && Number(profile.is_kids) ? '' : 'none';
     kids.addEventListener('change', () => { ageField.style.display = kids.checked ? '' : 'none'; });
 
-    let picked = profile ? profile.avatar : 'red';
-    const picker = el('div', { class: 'avatars-pick' });
-    ['red', 'blue', 'green', 'purple', 'gold', 'teal', 'pink', 'slate'].forEach((color) => {
-      const b = el('button', { type: 'button', class: picked === color ? 'on' : '' }, avatarNode('A', color));
-      b.addEventListener('click', () => {
-        picked = color;
-        picker.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
-        b.classList.add('on');
+    const currentDice = profile ? parseDiceAvatar(profile.avatar) : null;
+    let seed = currentDice ? currentDice.seed : randomAvatarSeed();
+    let picked = currentDice ? profile.avatar : (profile ? profile.avatar : diceAvatarValue('thumbs', seed));
+    let pickedDice = parseDiceAvatar(picked);
+    const preview = el('span', { class: 'profile-avatar-preview' });
+    const picker = el('div', { class: 'avatar-styles', role: 'list' });
+    const styleButtons = [];
+    function refreshAvatarPicker() {
+      preview.replaceChildren(avatarNode('A', picked, 'lg'));
+      styleButtons.forEach(({ btn, slug, img }) => {
+        btn.classList.toggle('on', !!pickedDice && pickedDice.style === slug);
+        const next = diceAvatarUrl(slug, seed);
+        if (img.getAttribute('src') !== next) img.src = next;
       });
+    }
+    AVATAR_STYLES.forEach(([slug, label]) => {
+      const img = el('img', { src: diceAvatarUrl(slug, seed), alt: '', loading: 'lazy', decoding: 'async' });
+      const b = el('button', { type: 'button', class: 'avatar-style-btn', title: label, 'aria-label': label },
+        el('span', { class: 'avatar-style-img' }, img),
+        el('small', { text: label }),
+      );
+      b.addEventListener('click', () => {
+        pickedDice = { style: slug, seed };
+        picked = diceAvatarValue(slug, seed);
+        refreshAvatarPicker();
+      });
+      styleButtons.push({ btn: b, slug, img });
       picker.appendChild(b);
     });
+    const shuffleBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Trocar variacao' });
+    shuffleBtn.addEventListener('click', () => {
+      seed = randomAvatarSeed();
+      if (pickedDice) {
+        pickedDice = { style: pickedDice.style, seed };
+        picked = diceAvatarValue(pickedDice.style, seed);
+      }
+      refreshAvatarPicker();
+    });
+    refreshAvatarPicker();
 
     const body = el('div', {},
       field('Nome', nameInput),
-      el('div', { class: 'field' }, el('label', { text: 'Avatar' }), picker),
+      el('div', { class: 'field' },
+        el('label', { text: 'Avatar' }),
+        el('div', { class: 'avatar-pick-head' },
+          preview,
+          el('div', { class: 'avatar-pick-info' },
+            el('small', { text: 'Escolha um estilo CC0 abaixo. A mudanca vale ao salvar o perfil.' }),
+            shuffleBtn,
+          ),
+        ),
+        picker,
+      ),
       el('div', { class: 'field' }, el('label', { style: 'display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:13.5px;color:#ddd' }, kids, 'Perfil infantil (restricao por classificacao)')),
       ageField,
     );

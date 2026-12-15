@@ -49,3 +49,21 @@ tail -n 5 /var/log/recflix-guard.log
 ```
 
 O log fica em `/var/log/recflix-guard.log` e o lock em `/run/recflix-guard.lock`.
+
+## API de avatares DiceBear (CC0)
+
+Os avatares do perfil usam estilos CC0 do DiceBear gerados por uma API
+self-hosted. O PHP conversa apenas com essa API local e guarda cache em
+`storage/cache/avatars`; o site nao chama a API publica do DiceBear.
+
+No servidor, o container `recflix-dicebear` fica na mesma rede overlay do site
+(`easypanel-sites`) e e acessado como `http://recflix-dicebear:3000`:
+
+```bash
+docker run -d --name recflix-dicebear --restart unless-stopped \
+  --network easypanel-sites --memory 256m dicebear/api:4
+```
+
+No computador local (XAMPP), a mesma API roda com Node em
+`http://127.0.0.1:3100` usando `tools/dicebear-local.cmd`. Se necesario,
+defina `RECFLIX_DICEBEAR_URL` no `.env` com outra URL.

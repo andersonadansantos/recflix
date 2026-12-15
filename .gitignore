@@ -2,6 +2,9 @@
 .freebuff/
 .cloud-attachments/
 
+# API DiceBear local (baixada por ferramenta; na VPS roda em container)
+tools/dicebear-api/
+
 # Segredos (nunca versionar)
 .env
 .env.*

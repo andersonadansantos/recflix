@@ -70,4 +70,9 @@ return [
     ],
     // Intervalos permitidos de atualizacao automatica (horas). 0 = manual.
     'intervals' => [0, 1, 6, 12, 24],
+    'avatar' => [
+        // API DiceBear self-hosted (avatares CC0). Lista separada por virgula.
+        // Vazio usa os enderecos padrao: local (127.0.0.1:3100) e VPS (container recflix-dicebear).
+        'api_urls' => array_values(array_filter(array_map('trim', explode(',', (string) $env('RECFLIX_DICEBEAR_URL', ''))))),
+    ],
 ];

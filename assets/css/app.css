@@ -301,6 +301,8 @@ button { cursor: pointer; }
 .avatar.teal { background: linear-gradient(135deg, #17a2a2, #0a5656); }
 .avatar.pink { background: linear-gradient(135deg, #d4388b, #7a1c4e); }
 .avatar.slate { background: linear-gradient(135deg, #5a6b7d, #2d3742); }
+.avatar.avatar-img { padding: 0; overflow: hidden; background: #222; }
+.avatar.avatar-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---------- Pagina ---------- */
 .page { padding-bottom: 70px; min-height: 100vh; }
@@ -614,6 +616,23 @@ button { cursor: pointer; }
 .avatars-pick button { border: 2px solid transparent; border-radius: 8px; background: none; padding: 3px; }
 .avatars-pick button.on { border-color: #fff; }
 .avatars-pick .avatar { width: 40px; height: 40px; font-size: 15px; }
+.avatar-pick-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.avatar-pick-info { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.avatar-pick-info small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.avatar-styles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px;
+  max-height: 270px; overflow-y: auto; padding: 6px; border: 1px solid var(--line);
+  border-radius: 10px; background: rgba(255, 255, 255, .02);
+}
+.avatar-style-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px;
+  border: 2px solid transparent; border-radius: 8px; background: none; color: var(--muted); font-size: 11px;
+}
+.avatar-style-btn:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.avatar-style-btn.on { border-color: #fff; background: rgba(255, 255, 255, .1); color: #fff; }
+.avatar-style-img { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; background: #222; display: block; }
+.avatar-style-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-style-btn small { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .toasts { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 900; display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 32px)); pointer-events: none; }
 .toast {

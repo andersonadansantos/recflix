@@ -11,6 +11,7 @@ require_once RECFLIX_ROOT . '/app/Db.php';
 require_once RECFLIX_ROOT . '/app/Http.php';
 require_once RECFLIX_ROOT . '/app/Auth.php';
 require_once RECFLIX_ROOT . '/app/Cache.php';
+require_once RECFLIX_ROOT . '/app/Avatars.php';
 require_once RECFLIX_ROOT . '/app/Plans.php';
 require_once RECFLIX_ROOT . '/app/M3U.php';
 require_once RECFLIX_ROOT . '/app/Importer.php';

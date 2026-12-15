@@ -74,8 +74,60 @@ function avatarColor(color) {
   return ['red', 'blue', 'green', 'purple', 'gold', 'teal', 'pink', 'slate'].includes(color) ? color : 'slate';
 }
 
+/* Estilos DiceBear com licenca CC0 1.0 (mesma lista de app/Avatars.php). */
+const AVATAR_STYLES = [
+  ['blobs', 'Blobs'], ['cameo', 'Cameo'], ['clay', 'Clay'], ['constellation', 'Constellation'],
+  ['critters', 'Critters'], ['cutouts', 'Cutouts'], ['disco', 'Disco'], ['gaze', 'Gaze'],
+  ['glass', 'Glass'], ['identicon', 'Identicon'], ['initial-face', 'Initial Face'], ['initials', 'Initials'],
+  ['landscape', 'Landscape'], ['line-face', 'Line Face'], ['loops', 'Loops'], ['lorelei-neutral', 'Lorelei Neutral'],
+  ['lorelei', 'Lorelei'], ['marbles', 'Marbles'], ['moods', 'Moods'], ['notionists-neutral', 'Notionists Neutral'],
+  ['notionists', 'Notionists'], ['open-peeps', 'Open Peeps'], ['patchwork', 'Patchwork'], ['pixel-art-neutral', 'Pixel Art Neutral'],
+  ['pixel-art', 'Pixel Art'], ['pixelbot', 'Pixelbot'], ['planets', 'Planets'], ['rings', 'Rings'],
+  ['shadows', 'Shadows'], ['shape-grid', 'Shape Grid'], ['shapes', 'Shapes'], ['slice', 'Slice'],
+  ['sprouts', 'Sprouts'], ['squircles', 'Squircles'], ['stack', 'Stack'], ['stripes', 'Stripes'],
+  ['thumbs', 'Thumbs'], ['triangles', 'Triangles'], ['voxel-art', 'Voxel Art'], ['voxel-bot', 'Voxel Bot'],
+  ['waves', 'Waves'], ['weave', 'Weave'],
+];
+
+function parseDiceAvatar(value) {
+  const m = /^db:([a-z0-9-]+):([A-Za-z0-9_-]{1,12})$/.exec(String(value || ''));
+  if (!m || !AVATAR_STYLES.some(([slug]) => slug === m[1])) return null;
+  return { style: m[1], seed: m[2] };
+}
+
+function diceAvatarUrl(style, seed) {
+  return `avatar.php?style=${encodeURIComponent(style)}&seed=${encodeURIComponent(seed)}`;
+}
+
+function diceAvatarValue(style, seed) {
+  return `db:${style}:${seed}`;
+}
+
+function randomAvatarSeed() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  try {
+    const buf = new Uint8Array(8);
+    crypto.getRandomValues(buf);
+    for (const b of buf) out += chars[b % chars.length];
+  } catch (e) {
+    for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
 function avatarNode(name, color, size = '') {
   const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+  const dice = parseDiceAvatar(color);
+  if (dice) {
+    const img = el('img', { src: diceAvatarUrl(dice.style, dice.seed), alt: '', loading: 'lazy', decoding: 'async' });
+    const span = el('span', { class: `avatar avatar-img ${size}`.trim(), 'aria-hidden': 'true' }, img);
+    img.addEventListener('error', () => {
+      span.className = `avatar ${avatarColor('slate')} ${size}`.trim();
+      span.textContent = initial;
+    });
+    return span;
+  }
   return el('span', { class: `avatar ${avatarColor(color)} ${size}`.trim(), 'aria-hidden': 'true', text: initial });
 }
 
