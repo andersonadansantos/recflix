@@ -1198,7 +1198,7 @@ const App = (() => {
     { id: 'movies', label: 'Filmes', href: '#/movies' },
     { id: 'series', label: 'Series', href: '#/series' },
     { id: 'live', label: 'Ao vivo', href: '#/live' },
-    { id: 'tv', label: 'TV', href: 'tv.php', cast: true },
+    { id: 'tv', label: 'TV', href: '#', cast: true },
     { id: 'mylist', label: 'Minha lista', href: '#/mylist' },
     { id: 'plans', label: 'Planos', href: '#/plans' },
   ];
@@ -1296,7 +1296,7 @@ const App = (() => {
       { id: 'movies', label: 'Filmes', href: '#/movies', icon: ICONS.film },
       { id: 'series', label: 'Series', href: '#/series', icon: ICONS.series },
       { id: 'live', label: 'Ao vivo', href: '#/live', icon: ICONS.tv },
-      { id: 'tv', label: 'TV', href: 'tv.php', icon: ICONS.cast, cast: true },
+      { id: 'tv', label: 'TV', href: '#', icon: ICONS.cast, cast: true },
       { id: 'mylist', label: 'Minha lista', href: '#/mylist', icon: ICONS.list },
     ];
     items.forEach((i) => nav.appendChild(el('a', {

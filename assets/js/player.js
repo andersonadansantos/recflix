@@ -496,7 +496,7 @@ const Player = (() => {
 
   /* ---------- Transmissao para TV (Google Cast) ---------- */
   function castReady() {
-    return !!(window.cast && window.cast.framework && window.chrome && window.chrome.cast);
+    return (typeof CastTV !== 'undefined') ? CastTV.castReady() : !!(window.cast && window.cast.framework && window.chrome && window.chrome.cast);
   }
 
   function castContentType(url) {
@@ -506,13 +506,12 @@ const Player = (() => {
   }
 
   function castInsecureOrigin() {
-    const host = location.hostname;
-    const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-    return !local && !window.isSecureContext;
+    return (typeof CastTV !== 'undefined') ? CastTV.isInsecureOrigin() : (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && location.hostname !== '::1' && !window.isSecureContext);
   }
 
   /** O script do Cast carrega atrasado; espera a API aparecer. */
   function waitCastReady(ms) {
+    if (typeof CastTV !== 'undefined') return CastTV.waitCastReady(ms);
     if (castReady()) return Promise.resolve(true);
     return new Promise((resolve) => {
       const start = Date.now();
@@ -555,29 +554,31 @@ const Player = (() => {
       castHelp('insecure');
       return;
     }
-    if (!castReady()) {
-      await loadScriptOnce('cast-sender', CAST_SRC);
+    // Reaproveita uma sessao ja conectada pelo sistema de descoberta.
+    let session = (typeof CastTV !== 'undefined') ? CastTV.currentSession() : null;
+    if (!session) {
+      if (typeof CastTV !== 'undefined') {
+        session = await CastTV.connect();
+      } else {
+        if (!castReady()) await loadScriptOnce('cast-sender', CAST_SRC);
+        if (!(await waitCastReady(4000))) { castHelp('missing'); return; }
+        const ctx = cast.framework.CastContext.getInstance();
+        ctx.setOptions({
+          receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+          autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+          androidReceiverCompatible: true,
+        });
+        try { await ctx.requestSession(); session = ctx.getCurrentSession(); } catch (err) {
+          if (err && err !== 'cancel') toast('Nao foi possivel conectar ao dispositivo.', 'error');
+          return;
+        }
+      }
     }
-    if (!(await waitCastReady(4000))) {
-      castHelp('missing');
-      return;
-    }
-    const ctx = cast.framework.CastContext.getInstance();
-    ctx.setOptions({
-      receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
-      autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
-      androidReceiverCompatible: true,
-    });
-    ctx.requestSession().then(() => {
-      if (!st) return;
-      st.castSession = ctx.getCurrentSession();
-      st.ui.castBtn.classList.add('active');
-      try { st.video.pause(); } catch (e) { /* ignore */ }
-      loadCastMedia();
-      toast('Conectado. Transmitindo para a TV.');
-    }).catch((err) => {
-      if (err && err !== 'cancel') toast('Nao foi possivel conectar ao dispositivo.', 'error');
-    });
+    if (!session || !st) return;
+    st.castSession = session;
+    st.ui.castBtn.classList.add('active');
+    try { st.video.pause(); } catch (e) { /* ignore */ }
+    loadCastMedia();
   }
 
   function loadCastMedia() {
