@@ -925,6 +925,23 @@ button { cursor: pointer; }
 /* ---------- Transmissao (Cast) ---------- */
 .cast-btn.active { color: var(--red); filter: drop-shadow(0 0 6px rgba(229, 9, 20, .7)); }
 
+/* ---------- Banner dentro do player ---------- */
+.player-ad {
+  position: absolute; top: 74px; right: 22px; z-index: 5;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  max-width: min(320px, 86vw);
+}
+.player-ad-label { font-size: 9px; letter-spacing: .18em; font-weight: 800; color: rgba(255, 255, 255, .6); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.player-ad-body {
+  background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;
+  padding: 4px; overflow: hidden; max-width: 100%; display: flex; justify-content: center; align-items: center;
+}
+.player-ad-body iframe, .player-ad-body img { max-width: 100%; display: block; border: 0; }
+@media (max-width: 640px) {
+  .player-ad { top: 64px; right: 10px; max-width: 70vw; }
+  .player-ad-body { transform: scale(.8); transform-origin: top right; }
+}
+
 /* ---------- Anuncio antes da reproducao ---------- */
 .ad-overlay { position: absolute; inset: 0; background: #000; z-index: 8; display: grid; place-items: center; }
 .ad-box { width: min(860px, 92%); display: flex; flex-direction: column; gap: 14px; }

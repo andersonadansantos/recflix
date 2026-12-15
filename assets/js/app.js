@@ -173,59 +173,6 @@ const App = (() => {
       State.adsConfig = null;
     }
     State.ads = State.adsConfig;
-    if (!State.ads) return;
-    if (State.ads.client_id && !document.getElementById('adsbygoogle-js')) {
-      const s = document.createElement('script');
-      s.id = 'adsbygoogle-js';
-      s.async = true;
-      s.crossOrigin = 'anonymous';
-      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(State.ads.client_id);
-      document.head.appendChild(s);
-    }
-    if (State.ads.auto_code && !State.adsAutoLoaded) {
-      State.adsAutoLoaded = true;
-      injectAdMarkup(null, State.ads.auto_code);
-    }
-    if (!State.adsterraLoaded) {
-      State.adsterraLoaded = true;
-      injectAdMarkup(null, State.ads.adsterra_popunder_code);
-      injectAdMarkup(null, State.ads.adsterra_social_bar_code);
-    }
-  }
-
-  /** Insere o HTML do bloco de anuncio e executa os scripts do codigo colado no painel. */
-  function injectAdMarkup(holder, code) {
-    if (!code) return;
-    const tmp = document.createElement('div');
-    tmp.innerHTML = code;
-    const scripts = Array.from(tmp.querySelectorAll('script'));
-    scripts.forEach((s) => s.remove());
-    if (holder) holder.innerHTML = tmp.innerHTML;
-    const alreadyPushes = scripts.some((s) => /adsbygoogle/i.test(s.text || ''));
-    scripts.forEach((old) => {
-      // O carregador do AdSense ja e criado em loadAds(): nao carrega de novo.
-      if (/adsbygoogle\.js/i.test(old.src || '')) return;
-      const s = document.createElement('script');
-      Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
-      s.text = old.text || '';
-      document.body.appendChild(s);
-    });
-    if (holder && !alreadyPushes) {
-      holder.querySelectorAll('ins.adsbygoogle').forEach(() => {
-        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* ignorado */ }
-      });
-    }
-  }
-
-  /** Bloco de anuncio pronto para a pagina. Retorna null quando nao configurado. */
-  function adUnit(code, kind) {
-    if (!State.ads || !State.ads.enabled || !code || State.tvMode) return null;
-    const wrap = el('div', { class: 'ad-slot' + (kind === 'in-article' ? ' ad-slot-article' : ''), 'aria-label': 'Publicidade' });
-    wrap.appendChild(el('span', { class: 'ad-slot-label', text: 'PUBLICIDADE' }));
-    const body = el('div', { class: 'ad-slot-body' });
-    wrap.appendChild(body);
-    requestAnimationFrame(() => { if (wrap.isConnected) injectAdMarkup(body, code); });
-    return wrap;
   }
 
   /** Trata a volta do login com Google (?g=1, ?g_created=1, ?g_error=...). */
@@ -1428,14 +1375,8 @@ const App = (() => {
     renderSlide();
     restartHeroTimer();
 
-    data.rows.forEach((row, i) => {
+    data.rows.forEach((row) => {
       rowsSlot.appendChild(createRow(row));
-      if (i === 1) {
-        const ad = adUnit(State.ads && State.ads.banner_code);
-        if (ad) rowsSlot.appendChild(ad);
-        const adsterraAd = adUnit(State.ads && State.ads.adsterra_banner_code);
-        if (adsterraAd) rowsSlot.appendChild(adsterraAd);
-      }
     });
     rowsSlot.appendChild(seoHomeBlock());
   }
@@ -1777,11 +1718,6 @@ const App = (() => {
     info.append(poster, text);
     hero.appendChild(info);
     page.appendChild(hero);
-    const inArticle = adUnit(State.ads && State.ads.in_article_code, 'in-article');
-    if (inArticle) page.appendChild(inArticle);
-    const adsterraNative = adUnit(State.ads && State.ads.adsterra_native_code, 'in-article');
-    if (adsterraNative) page.appendChild(adsterraNative);
-
     const body = el('div', { class: 'detail-body' });
     if (tmdb) {
       tmdbSections(tmdb).forEach((node) => body.appendChild(node));

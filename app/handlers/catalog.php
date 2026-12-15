@@ -462,19 +462,12 @@ function handle_catalog(string $action, string $method): void
 {
     $body = $method === 'POST' ? Http::body() : [];
 
-    // Configuracao publica de anuncios (Google AdSense) usada pelo site.
+    // Configuracao publica de anuncios do site (banner dentro do player).
     if ($action === 'ads/config') {
         $on = cat_setting('ads_enabled', '1') === '1';
         Http::ok([
             'enabled' => $on,
-            'client_id' => $on ? cat_setting('adsense_client_id') : '',
-            'auto_code' => $on ? cat_setting('adsense_auto_code') : '',
-            'banner_code' => $on ? cat_setting('adsense_banner_code') : '',
-            'in_article_code' => $on ? cat_setting('adsense_in_article_code') : '',
             'adsterra_banner_code' => $on ? cat_setting('adsterra_banner_code') : '',
-            'adsterra_popunder_code' => $on ? cat_setting('adsterra_popunder_code') : '',
-            'adsterra_social_bar_code' => $on ? cat_setting('adsterra_social_bar_code') : '',
-            'adsterra_native_code' => $on ? cat_setting('adsterra_native_code') : '',
         ]);
         return;
     }
@@ -867,26 +860,20 @@ function handle_catalog(string $action, string $method): void
             Http::fail('Seu plano nao permite reproducao. Escolha um plano para continuar.', 402, 'subscription_required');
         }
 
-        // Anuncio apenas para planos com anuncios (plano gratuito).
+        // Anuncio apenas para planos com anuncios (plano gratuito), dentro do player.
         $ads = null;
         if ($access['show_ads'] && cat_setting('ads_enabled', '1') === '1') {
             $video = cat_setting('ad_video_url');
             $image = cat_setting('ad_image_url');
-            if ($video !== '' || $image !== '') {
+            $banner = cat_setting('adsterra_banner_code');
+            if ($video !== '' || $image !== '' || $banner !== '') {
                 $ads = [
                     'enabled' => true,
                     'video_url' => $video,
                     'image_url' => $image,
                     'click_url' => cat_setting('ad_click_url'),
                     'skip_after' => max(0, (int) cat_setting('ad_skip_seconds', '5')),
-                    'adsense_client_id' => cat_setting('adsense_client_id'),
-                    'adsense_auto_code' => cat_setting('adsense_auto_code'),
-                    'adsense_banner_code' => cat_setting('adsense_banner_code'),
-                    'adsense_in_article_code' => cat_setting('adsense_in_article_code'),
-                    'adsterra_banner_code' => cat_setting('adsterra_banner_code'),
-                    'adsterra_popunder_code' => cat_setting('adsterra_popunder_code'),
-                    'adsterra_social_bar_code' => cat_setting('adsterra_social_bar_code'),
-                    'adsterra_native_code' => cat_setting('adsterra_native_code'),
+                    'adsterra_banner_code' => $banner,
                 ];
             }
         }

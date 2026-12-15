@@ -98,12 +98,21 @@ const Player = (() => {
     const controls = el('div', { class: 'player-controls' }, timeline, row);
     root.append(controls, settingsPanel);
 
+    // Banner do Adsterra dentro do player (apenas planos com anuncios).
+    if (data.ads && data.ads.enabled && data.ads.adsterra_banner_code) {
+      const adBody = el('div', { class: 'player-ad-body' });
+      const adBox = el('div', { class: 'player-ad', 'aria-label': 'Publicidade' },
+        el('span', { class: 'player-ad-label', text: 'PUBLICIDADE' }), adBody);
+      root.appendChild(adBox);
+      injectBanner(adBody, data.ads.adsterra_banner_code);
+    }
+
     st = {
       data, video, hls: null, isLive, opts,
       ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, mirrorBtn, prevBtn, nextBtn, liveBadge },
       hideTimer: null, saveTimer: null, lastSaved: 0, nextTimer: null, countdownTimer: null,
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
-      hasAd: !!(data.ads && data.ads.enabled), adShown: false, castSession: null,
+      hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
     };
 
     // Configuracoes do video
@@ -120,6 +129,22 @@ const Player = (() => {
     requestAnimationFrame(() => {
       root.classList.add('idle');
       setTimeout(() => root.classList.remove('idle'), 2600);
+    });
+  }
+
+  /** Insere o codigo do banner e executa os scripts dentro do proprio bloco. */
+  function injectBanner(container, code) {
+    if (!container || !code) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = code;
+    const scripts = Array.from(tmp.querySelectorAll('script'));
+    scripts.forEach((s) => s.remove());
+    container.insertAdjacentHTML('beforeend', tmp.innerHTML);
+    scripts.forEach((old) => {
+      const s = document.createElement('script');
+      Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
+      s.text = old.text || '';
+      container.appendChild(s);
     });
   }
 
