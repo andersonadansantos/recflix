@@ -98,30 +98,15 @@ const Player = (() => {
     const controls = el('div', { class: 'player-controls' }, timeline, row);
     root.append(controls, settingsPanel);
 
-    // Banner do Adsterra dentro do player (apenas planos com anuncios).
-    if (data.ads && data.ads.enabled && data.ads.adsterra_banner_code) {
-      const adBody = el('div', { class: 'player-ad-body' });
-      const adClose = el('button', { class: 'player-ad-close', type: 'button', 'aria-label': 'Fechar anuncio', html: '&times;' });
-      const adBox = el('div', { class: 'player-ad', 'aria-label': 'Publicidade' },
-        el('span', { class: 'player-ad-label', text: 'PUBLICIDADE' }), adBody, adClose);
-      root.appendChild(adBox);
-      injectBanner(adBody, data.ads.adsterra_banner_code);
-      // O botao de fechar so aparece depois do tempo minimo de exibicao.
-      const bannerTimer = setTimeout(() => {
-        if (adBox.isConnected) adClose.classList.add('show');
-      }, 5000);
-      adClose.addEventListener('click', () => {
-        clearTimeout(bannerTimer);
-        adBox.remove();
-      });
-    }
-
     st = {
       data, video, hls: null, isLive, opts,
       ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, mirrorBtn, prevBtn, nextBtn, liveBadge },
       hideTimer: null, saveTimer: null, lastSaved: 0, nextTimer: null, countdownTimer: null,
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
       hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
+      banner: (data.ads && data.ads.enabled && data.ads.adsterra_banner_code)
+        ? { code: data.ads.adsterra_banner_code, timer: null, closeTimer: null, elapsed: 0, adBox: null }
+        : null,
     };
 
     // Configuracoes do video
@@ -130,6 +115,7 @@ const Player = (() => {
 
     attachEvents(data, isLive);
     loadSource(data, prefQuality);
+    startBannerSchedule();
 
     if (document.body.classList.contains('tv-mode')) {
       setTimeout(() => { if (st && st.ui.playBtn) st.ui.playBtn.focus(); }, 80);
@@ -138,6 +124,51 @@ const Player = (() => {
     requestAnimationFrame(() => {
       root.classList.add('idle');
       setTimeout(() => root.classList.remove('idle'), 2600);
+    });
+  }
+
+  /* ---------- Banner do Adsterra dentro do player (a cada 30 min ativos) ---------- */
+  const BANNER_INTERVAL_MS = 30 * 60 * 1000;
+  const BANNER_CLOSE_DELAY_MS = 5000;
+
+  /** Conta so o tempo com o video rodando; depois de cada fechamento, espera mais 30 min. */
+  function startBannerSchedule() {
+    if (!st || !st.banner || st.banner.timer) return;
+    let last = Date.now();
+    st.banner.timer = setInterval(() => {
+      const now = Date.now();
+      const delta = Math.min(now - last, 5000);
+      last = now;
+      if (!st || !st.banner) return;
+      if (st.banner.adBox && st.banner.adBox.isConnected) return;
+      if (st.video.paused || st.video.ended) return;
+      st.banner.elapsed += delta;
+      if (st.banner.elapsed >= BANNER_INTERVAL_MS) {
+        st.banner.elapsed = 0;
+        showBanner();
+      }
+    }, 1000);
+  }
+
+  function showBanner() {
+    if (!st || !st.banner) return;
+    const banner = st.banner;
+    const adBody = el('div', { class: 'player-ad-body' });
+    const adClose = el('button', { class: 'player-ad-close', type: 'button', 'aria-label': 'Fechar anuncio', html: '&times;' });
+    const adBox = el('div', { class: 'player-ad', 'aria-label': 'Publicidade' },
+      el('span', { class: 'player-ad-label', text: 'PUBLICIDADE' }), adBody, adClose);
+    root.appendChild(adBox);
+    banner.adBox = adBox;
+    injectBanner(adBody, banner.code);
+    // O botao de fechar so aparece depois do tempo minimo de exibicao.
+    banner.closeTimer = setTimeout(() => {
+      if (adBox.isConnected) adClose.classList.add('show');
+    }, BANNER_CLOSE_DELAY_MS);
+    adClose.addEventListener('click', () => {
+      clearTimeout(banner.closeTimer);
+      banner.closeTimer = null;
+      banner.adBox = null;
+      adBox.remove();
     });
   }
 
@@ -904,6 +935,10 @@ const Player = (() => {
     saveProgress(true);
     clearInterval(st.saveTimer);
     clearInterval(st.countdownTimer);
+    if (st.banner) {
+      clearInterval(st.banner.timer);
+      clearTimeout(st.banner.closeTimer);
+    }
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('click', closeSettingsOnOutside);
     document.removeEventListener('fullscreenchange', updateFullscreenIcon);
