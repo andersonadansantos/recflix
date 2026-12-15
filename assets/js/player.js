@@ -101,10 +101,19 @@ const Player = (() => {
     // Banner do Adsterra dentro do player (apenas planos com anuncios).
     if (data.ads && data.ads.enabled && data.ads.adsterra_banner_code) {
       const adBody = el('div', { class: 'player-ad-body' });
+      const adClose = el('button', { class: 'player-ad-close', type: 'button', 'aria-label': 'Fechar anuncio', html: '&times;' });
       const adBox = el('div', { class: 'player-ad', 'aria-label': 'Publicidade' },
-        el('span', { class: 'player-ad-label', text: 'PUBLICIDADE' }), adBody);
+        el('span', { class: 'player-ad-label', text: 'PUBLICIDADE' }), adBody, adClose);
       root.appendChild(adBox);
       injectBanner(adBody, data.ads.adsterra_banner_code);
+      // O botao de fechar so aparece depois do tempo minimo de exibicao.
+      const bannerTimer = setTimeout(() => {
+        if (adBox.isConnected) adClose.classList.add('show');
+      }, 5000);
+      adClose.addEventListener('click', () => {
+        clearTimeout(bannerTimer);
+        adBox.remove();
+      });
     }
 
     st = {
