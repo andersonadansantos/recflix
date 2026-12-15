@@ -70,7 +70,9 @@ defina `RECFLIX_DICEBEAR_URL` no `.env` com outra URL.
 
 ## Espelhar na TV
 
-O icone de TV da home abre o modal "Espelhar na TV". Ele mostra o passo a
-passo do espelhamento nativo do celular: Centro de Controle no iPhone/iPad
-(AirPlay) e Configuracoes rapidas no Android (Transmitir, Smart View ou
-Espelhar tela). Nada e instalado na VPS e nao ha agente local.
+O icone de TV da home tenta abrir direto o seletor de TV do aparelho, sem
+modal e sem passo a passo. Usa o Remote Playback do video em reproducao e,
+se nao existir, a Presentation API do Chrome no Android. O navegador nao
+libera o espelhamento de tela do celular por codigo: no iPhone/iPad e no
+Android o usuario usa o Centro de Controle ou as Configuracoes rapidas.
+Nada e instalado na VPS e nao ha agente local.

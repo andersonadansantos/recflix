@@ -944,40 +944,6 @@ button { cursor: pointer; }
 /* ---------- Transmissao (Cast) ---------- */
 .cast-btn.active { color: var(--red); filter: drop-shadow(0 0 6px rgba(229, 9, 20, .7)); }
 
-/* ---------- Modal Espelhar na TV (espelhamento nativo) ---------- */
-.cast-modal { display: flex; flex-direction: column; gap: 14px; }
-.modal .cast-lead, .modal .cast-hint, .modal .cast-status { margin: 0; }
-.cast-lead { color: var(--muted); font-size: 13px; line-height: 1.5; }
-.cast-field { display: flex; flex-direction: column; gap: 6px; }
-.cast-label { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); }
-.cast-select { width: 100%; background: #1b1b1b; color: #fff; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; padding: 11px 12px; font: inherit; font-size: 14px; }
-.cast-select:focus { outline: none; border-color: var(--red); }
-.cast-section { border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.cast-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.cast-sec-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14.5px; }
-.cast-sec-title svg { width: 20px; height: 20px; }
-.cast-pill { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 100px; background: rgba(229, 9, 20, .18); border: 1px solid rgba(229, 9, 20, .5); color: #ffb3b7; }
-.cast-pill.alt { background: rgba(255, 255, 255, .07); border-color: var(--line); color: var(--muted); }
-.cast-hint { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.cast-status { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-.cast-status.ok { color: #a9e6b8; }
-.cast-status.warn { color: #f0c674; }
-.cast-status.error { color: #ff8d93; }
-.cast-devices { display: flex; flex-direction: column; gap: 8px; }
-.cast-devices:empty { display: none; }
-.cast-device { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 10px; color: #fff; font: inherit; cursor: pointer; }
-.cast-device:hover, .cast-device:focus-visible { border-color: #777; background: rgba(255, 255, 255, .09); }
-.cast-device-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(255, 255, 255, .08); flex: 0 0 auto; }
-.cast-device-icon svg { width: 18px; height: 18px; }
-.cast-device-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cast-device-txt strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cast-device-txt small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mirror-tabs { display: flex; gap: 8px; }
-.mirror-tab { flex: 1 1 0; padding: 9px 10px; border-radius: 100px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.mirror-tab:hover { border-color: #777; color: #fff; }
-.mirror-tab.active { background: rgba(229, 9, 20, .18); border-color: rgba(229, 9, 20, .6); color: #fff; }
-.mirror-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: #e6e6e6; font-size: 13.5px; line-height: 1.5; }
-.mirror-steps li::marker { color: var(--red); font-weight: 700; }
 
 /* ---------- Banner dentro do player ---------- */
 .player-ad {
