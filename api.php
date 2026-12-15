@@ -11,7 +11,6 @@ header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/app/handlers/auth.php';
 require_once __DIR__ . '/app/handlers/catalog.php';
 require_once __DIR__ . '/app/handlers/admin.php';
-require_once __DIR__ . '/app/handlers/cast.php';
 
 $action = isset($_GET['action']) ? (string) $_GET['action'] : '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -75,8 +74,6 @@ if ($method === 'GET' && in_array($action, $cacheable, true)) {
 try {
     if (str_starts_with($action, 'admin/')) {
         handle_admin($action, $method);
-    } elseif (str_starts_with($action, 'tv/')) {
-        handle_cast($action, $method);
     } elseif (str_starts_with($action, 'auth/') || str_starts_with($action, 'profiles/')) {
         handle_auth($action, $method);
     } else {

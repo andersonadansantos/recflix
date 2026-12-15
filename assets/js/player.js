@@ -85,7 +85,6 @@ const Player = (() => {
     const liveBadge = isLive ? el('span', { class: 'player-live' }, el('span', { class: 'dot' }), 'AO VIVO') : null;
     const settingsBtn = el('button', { class: 'ctrl', type: 'button', 'aria-label': 'Configuracoes', html: ICONS.settings });
     const castBtn = el('button', { class: 'ctrl cast-btn', type: 'button', 'aria-label': 'Transmitir para TV (Chromecast)', title: 'Transmitir para TV (Chromecast)', html: ICONS.cast });
-    const mirrorBtn = el('button', { class: 'ctrl mirror-btn', type: 'button', 'aria-label': 'Espelhar para TV por codigo', title: 'Espelhar para qualquer TV', html: ICONS.tv });
     const fsBtn = el('button', { class: 'ctrl', type: 'button', 'aria-label': 'Tela cheia', html: ICONS.fullscreen });
     const settingsPanel = el('div', { class: 'psettings', role: 'menu' });
 
@@ -93,14 +92,14 @@ const Player = (() => {
     if (isLive && opts.queue && opts.queue.length > 1) row.append(prevBtn, nextBtn);
     row.append(muteBtn, el('div', { class: 'volume-wrap' }, volume), timeEl);
     if (liveBadge) row.append(liveBadge);
-    row.append(el('div', { class: 'ctrl-spacer' }), castBtn, mirrorBtn, settingsBtn, fsBtn);
+    row.append(el('div', { class: 'ctrl-spacer' }), castBtn, settingsBtn, fsBtn);
 
     const controls = el('div', { class: 'player-controls' }, timeline, row);
     root.append(controls, settingsPanel);
 
     st = {
       data, video, hls: null, isLive, opts,
-      ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, mirrorBtn, prevBtn, nextBtn, liveBadge },
+      ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, prevBtn, nextBtn, liveBadge },
       hideTimer: null, saveTimer: null, lastSaved: 0, nextTimer: null, countdownTimer: null,
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
       hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
@@ -418,10 +417,6 @@ const Player = (() => {
       e.stopPropagation();
       onCastClick();
     });
-    ui.mirrorBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openTvPair();
-    });
     ui.settingsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       ui.settingsPanel.classList.toggle('open');
@@ -536,13 +531,11 @@ const Player = (() => {
       el('p', { text: insecure
         ? 'O Chrome bloqueia o Chromecast em paginas abertas por http. Abra o site em https:// ou em http://localhost no computador para usar esta opcao.'
         : 'O navegador nao liberou o Chromecast. Atualize o Chrome e confira se a TV esta na mesma rede.' }),
-      el('p', { text: 'Enquanto isso, use o espelhamento por codigo: funciona em TV de qualquer marca que tenha navegador.' }),
     );
     modal({
       title: 'Chromecast indisponivel',
       body,
       actions: [
-        { label: 'Espelhar por codigo', variant: 'btn-primary', onClick: () => openTvPair() },
         { label: 'Fechar', variant: 'btn-ghost' },
       ],
     });
@@ -601,86 +594,6 @@ const Player = (() => {
     request.autoplay = true;
     if (!st.isLive && st.data.resume > 5) request.currentTime = Number(st.data.resume);
     st.castSession.loadMedia(request).then(() => {}, () => toast('A TV nao conseguiu abrir este conteudo.', 'error'));
-  }
-
-  /* ---------- Espelhar pela TV (codigo de pareamento) ---------- */
-  const TV_PAIR_KEY = 'recflix_tv_pair';
-
-  function readTvPair() {
-    try {
-      const raw = localStorage.getItem(TV_PAIR_KEY);
-      if (!raw) return null;
-      const pair = JSON.parse(raw);
-      if (!pair || !pair.code || !pair.token) return null;
-      if (Date.now() - Number(pair.at || 0) > 100 * 60 * 1000) return null;
-      return pair;
-    } catch (e) { return null; }
-  }
-
-  function forgetTvPair() {
-    try { localStorage.removeItem(TV_PAIR_KEY); } catch (e) { /* ignora */ }
-  }
-
-  async function tvPairSession() {
-    const cached = readTvPair();
-    if (cached) return cached;
-    const res = await API.post('tv/create');
-    const pair = { code: res.code, token: res.token, path: res.tv_url, at: Date.now() };
-    try { localStorage.setItem(TV_PAIR_KEY, JSON.stringify(pair)); } catch (e) { /* ignora */ }
-    return pair;
-  }
-
-  async function openTvPair() {
-    if (!st) return;
-    let pair;
-    try {
-      pair = await tvPairSession();
-    } catch (err) {
-      toast(err.message, 'error');
-      return;
-    }
-    const tvUrl = location.origin + (pair.path || '/tv.php');
-    const status = el('p', { class: 'tv-pair-status', text: 'Aguardando o envio.' });
-    const body = el('div', { class: 'tv-pair' },
-      el('p', { class: 'tv-pair-lead', text: 'Na TV, abra o navegador e acesse:' }),
-      el('div', { class: 'tv-pair-url', text: tvUrl }),
-      el('p', { class: 'tv-pair-lead', text: 'Depois digite o codigo:' }),
-      el('div', { class: 'tv-pair-code', text: pair.code }),
-      el('p', { class: 'tv-pair-hint', text: 'Funciona em TV de qualquer marca com navegador. O codigo vale por 2 horas.' }),
-      status,
-    );
-    modal({
-      title: 'Espelhar para a TV',
-      body,
-      actions: [
-        {
-          label: 'Enviar para a TV',
-          variant: 'btn-primary',
-          onClick: async () => {
-            try {
-              await API.post('tv/send', {
-                code: pair.code,
-                token: pair.token,
-                url: st.source,
-                name: st.data.name || 'RECFLIX',
-                subtitle: st.data.subtitle || '',
-                live: !!st.isLive,
-                position: Math.floor(st.video.currentTime || 0),
-              });
-              status.textContent = 'Enviado. A TV deve comecar em instantes.';
-              status.classList.add('ok');
-              toast('Video enviado para a TV.');
-            } catch (err) {
-              status.textContent = err.message;
-              status.classList.remove('ok');
-              if (err.code === 'not_found') forgetTvPair();
-            }
-            return false;
-          },
-        },
-        { label: 'Fechar', variant: 'btn-ghost' },
-      ],
-    });
   }
 
   function maybeShowNext(remaining) {

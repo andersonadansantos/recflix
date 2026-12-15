@@ -1205,7 +1205,7 @@ const App = (() => {
 
   /** Icone de TV da home: pede o espelhamento nativo do celular (iOS ou Android). */
   function openHomeCast() {
-    if (typeof CastTV === 'undefined') { location.href = 'tv.php'; return; }
+    if (typeof CastTV === 'undefined') return;
     if (!ensureCanPlay(() => openHomeCast())) return;
     CastTV.open();
   }

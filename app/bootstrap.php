@@ -24,7 +24,6 @@ require_once RECFLIX_ROOT . '/app/GooglePlay.php';
 require_once RECFLIX_ROOT . '/app/Turnstile.php';
 require_once RECFLIX_ROOT . '/app/GoogleAuth.php';
 require_once RECFLIX_ROOT . '/app/FacebookAuth.php';
-require_once RECFLIX_ROOT . '/app/TvCast.php';
 require_once RECFLIX_ROOT . '/app/Mailer.php';
 
 Config::load();

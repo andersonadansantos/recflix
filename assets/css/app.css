@@ -149,20 +149,6 @@ button { cursor: pointer; }
 .btn-block { width: 100%; }
 .btn-sm { padding: 7px 12px; font-size: 13px; }
 .btn-lg { padding: 13px 30px; font-size: 16px; }
-/* ---------- Espelhar para TV por codigo ---------- */
-.tv-pair-lead { color: var(--muted); font-size: 13.5px; margin: 0 0 8px; }
-.tv-pair-url {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px;
-  background: rgba(255, 255, 255, .07); border: 1px solid var(--line); border-radius: 8px;
-  padding: 10px 12px; margin-bottom: 16px; color: #fff; word-break: break-all; text-align: center;
-}
-.tv-pair-code {
-  font-size: clamp(34px, 9vw, 44px); font-weight: 900; letter-spacing: .26em;
-  text-align: center; padding-left: .26em; margin: 2px 0 12px; color: #fff;
-}
-.tv-pair-hint { color: var(--muted-2); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
-.tv-pair-status { color: var(--muted); font-size: 12.5px; margin: 0; }
-.tv-pair-status.ok { color: #a9e6b8; }
 .tv-help p { color: var(--muted); font-size: 13.5px; line-height: 1.6; margin: 0 0 12px; }
 
 /* Botao Entrar com Google */

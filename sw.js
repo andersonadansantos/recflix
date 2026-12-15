@@ -3,7 +3,6 @@ const CACHE_NAME = 'recflix-shell-v13';
 const SHELL = [
   './',
   './index.html',
-  './tv.php',
   './site.webmanifest',
   './assets/img/icon-192.png',
   './assets/img/icon-512.png',
