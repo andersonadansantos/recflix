@@ -1203,33 +1203,11 @@ const App = (() => {
     { id: 'plans', label: 'Planos', href: '#/plans' },
   ];
 
-  /** Conteudos da home disponiveis para transmitir: continuar assistindo, destaques e linhas. */
-  function homeCastItems(data) {
-    const out = [];
-    const seen = new Set();
-    const add = (item) => {
-      if (!item || !item.id || seen.has(item.id)) return;
-      seen.add(item.id);
-      out.push(item);
-    };
-    const rows = (data && data.rows) || [];
-    rows.filter((r) => r.kind === 'continue').forEach((r) => (r.items || []).forEach(add));
-    ((data && data.hero) || []).forEach(add);
-    rows.forEach((r) => (r.items || []).forEach(add));
-    return out.slice(0, 40);
-  }
-
-  /** Icone de TV da home: abre "Transmitir para TV" (Google Cast primeiro, DLNA como alternativa). */
-  async function openHomeCast() {
+  /** Icone de TV da home: pede o espelhamento nativo do celular (iOS ou Android). */
+  function openHomeCast() {
     if (typeof CastTV === 'undefined') { location.href = 'tv.php'; return; }
     if (!ensureCanPlay(() => openHomeCast())) return;
-    let data = State.home;
-    if (!data) {
-      try { data = await API.get('home'); State.home = data; } catch (err) { toast(err.message, 'error'); return; }
-    }
-    const items = homeCastItems(data);
-    if (!items.length) { toast('Nenhum conteudo disponivel para transmitir.', 'info'); return; }
-    CastTV.open({ items });
+    CastTV.open();
   }
 
   function closeProfileMenu() {
