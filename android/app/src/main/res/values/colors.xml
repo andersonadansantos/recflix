@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="recflix_black">#000000</color>
+    <color name="recflix_surface">#111111</color>
+    <color name="recflix_red">#E50914</color>
+    <color name="recflix_white">#FFFFFF</color>
+</resources>

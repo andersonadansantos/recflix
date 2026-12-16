@@ -1,0 +1,526 @@
+package com.recflix.com.br;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Message;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    private static final String TAG = "RecflixWebView";
+    private static final int REQUEST_FILE_CHOOSER = 1001;
+    private static final String SITE_HOST = Uri.parse(BuildConfig.SITE_URL).getHost();
+
+    private WebView webView;
+    private ProgressBar progressBar;
+    private View errorView;
+    private TextView errorText;
+    private FrameLayout fullscreenContainer;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private AlertDialog popupDialog;
+    private ValueCallback<Uri[]> filePathCallback;
+    private OnBackInvokedCallback backCallback;
+    private long lastBackPress;
+    private boolean mainFrameFailed;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        View root = findViewById(R.id.root);
+        webView = findViewById(R.id.webview);
+        progressBar = findViewById(R.id.progress);
+        errorView = findViewById(R.id.error_view);
+        errorText = findViewById(R.id.error_text);
+
+        applyWindowInsets(root);
+        configureSettings(webView);
+        configureMainClients(webView);
+        registerBackHandling();
+
+        findViewById(R.id.retry_button).setOnClickListener(v -> loadSite());
+        loadSite();
+    }
+
+    private void applyWindowInsets(View root) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        } else {
+            root.setFitsSystemWindows(true);
+        }
+    }
+
+    private void configureSettings(WebView target) {
+        WebSettings settings = target.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setSupportZoom(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setGeolocationEnabled(false);
+
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cookies.setAcceptThirdPartyCookies(target, true);
+        }
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        target.setHorizontalScrollBarEnabled(false);
+        target.setVerticalScrollBarEnabled(false);
+        target.setDownloadListener(this::handleDownload);
+    }
+
+    private void configureMainClients(WebView target) {
+        target.getSettings().setSupportMultipleWindows(true);
+
+        target.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleUrl(request.getUrl().toString());
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUrl(url);
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                mainFrameFailed = false;
+                hideError();
+                progressBar.setProgress(0);
+                progressBar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                progressBar.setVisibility(View.GONE);
+                if (!mainFrameFailed) {
+                    hideError();
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    showError(getString(R.string.error_load));
+                }
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                if (failingUrl != null && failingUrl.equals(view.getUrl())) {
+                    showError(getString(R.string.error_load));
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 400) {
+                    showError(getString(R.string.error_http));
+                }
+            }
+        });
+
+        target.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                progressBar.setProgress(newProgress);
+                progressBar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                return openPopup(resultMsg);
+            }
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                enterFullscreen(view, callback);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                exitFullscreen();
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback,
+                                             FileChooserParams fileChooserParams) {
+                return chooseFile(callback);
+            }
+        });
+    }
+
+    private boolean handleUrl(String url) {
+        UrlPolicy.Decision decision = UrlPolicy.decide(url, SITE_HOST);
+        if (decision == UrlPolicy.Decision.IN_APP) {
+            return false;
+        }
+        if (decision == UrlPolicy.Decision.EXTERNAL_APP) {
+            openExternal(url);
+            return true;
+        }
+        Log.w(TAG, "Blocked URL: " + url);
+        return true;
+    }
+
+    private void openExternal(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            Intent intent;
+            if ("tel".equals(scheme)) {
+                intent = new Intent(Intent.ACTION_DIAL, uri);
+            } else if ("mailto".equals(scheme)) {
+                intent = new Intent(Intent.ACTION_SENDTO, uri);
+            } else {
+                intent = new Intent(Intent.ACTION_VIEW, uri);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.external_open_error, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean openPopup(Message resultMsg) {
+        WebView popup = new WebView(this);
+        configureSettings(popup);
+        popup.getSettings().setSupportMultipleWindows(false);
+        popup.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleUrl(request.getUrl().toString());
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUrl(url);
+            }
+        });
+        popup.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onCloseWindow(WebView view) {
+                if (popupDialog != null) {
+                    popupDialog.dismiss();
+                }
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback,
+                                             FileChooserParams fileChooserParams) {
+                return chooseFile(callback);
+            }
+        });
+
+        FrameLayout container = new FrameLayout(this);
+        container.addView(popup, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(container)
+                .setCancelable(true)
+                .create();
+        dialog.setOnDismissListener(d -> {
+            popupDialog = null;
+            popup.destroy();
+        });
+        popupDialog = dialog;
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+
+        WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+        transport.setWebView(popup);
+        resultMsg.sendToTarget();
+        return true;
+    }
+
+    private boolean chooseFile(ValueCallback<Uri[]> callback) {
+        filePathCallback = callback;
+        Intent picker = new Intent(Intent.ACTION_GET_CONTENT);
+        picker.setType("*/*");
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(Intent.createChooser(picker, getString(R.string.file_chooser_title)),
+                    REQUEST_FILE_CHOOSER);
+        } catch (ActivityNotFoundException e) {
+            callback.onReceiveValue(null);
+            filePathCallback = null;
+        }
+        return true;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_FILE_CHOOSER || filePathCallback == null) {
+            return;
+        }
+        Uri[] results = null;
+        if (resultCode == RESULT_OK && data != null) {
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                results = new Uri[clip.getItemCount()];
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    results[i] = clip.getItemAt(i).getUri();
+                }
+            } else if (data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            }
+        }
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
+    }
+
+    private void handleDownload(String url, String userAgent, String contentDisposition,
+                                String mimeType, long contentLength) {
+        try {
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null) {
+                request.addRequestHeader("Cookie", cookie);
+            }
+            if (userAgent != null) {
+                request.addRequestHeader("User-Agent", userAgent);
+            }
+            request.setMimeType(mimeType == null ? "*/*" : mimeType);
+            request.setTitle(fileName);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, fileName);
+
+            DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (manager != null) {
+                manager.enqueue(request);
+                Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Download failed", e);
+            Toast.makeText(this, R.string.error_load, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void loadSite() {
+        hideError();
+        progressBar.setProgress(0);
+        progressBar.setVisibility(View.VISIBLE);
+        if (!isOnline()) {
+            showError(getString(R.string.error_offline));
+            return;
+        }
+        webView.loadUrl(BuildConfig.SITE_URL);
+    }
+
+    private boolean isOnline() {
+        ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (manager == null) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Network network = manager.getActiveNetwork();
+            if (network == null) {
+                return false;
+            }
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+            return capabilities != null
+                    && (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET));
+        }
+        NetworkInfo info = manager.getActiveNetworkInfo();
+        return info != null && info.isConnected();
+    }
+
+    private void showError(String message) {
+        mainFrameFailed = true;
+        errorText.setText(message);
+        errorView.setVisibility(View.VISIBLE);
+        progressBar.setVisibility(View.GONE);
+    }
+
+    private void hideError() {
+        mainFrameFailed = false;
+        errorView.setVisibility(View.GONE);
+    }
+
+    private void enterFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
+        exitFullscreen();
+        customView = view;
+        customViewCallback = callback;
+        fullscreenContainer = new FrameLayout(this);
+        fullscreenContainer.setBackgroundColor(Color.BLACK);
+        fullscreenContainer.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+        decor.addView(fullscreenContainer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        hideSystemBars();
+    }
+
+    private void exitFullscreen() {
+        if (customViewCallback != null) {
+            try {
+                customViewCallback.onCustomViewHidden();
+            } catch (Exception ignored) {
+                // Callback may already be gone after configuration changes.
+            }
+            customViewCallback = null;
+        }
+        if (fullscreenContainer != null) {
+            ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+            decor.removeView(fullscreenContainer);
+            fullscreenContainer = null;
+        }
+        if (customView != null) {
+            customView = null;
+            showSystemBars();
+        }
+    }
+
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.hide(android.view.WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    private void showSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.show(android.view.WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && customView != null) {
+            hideSystemBars();
+        }
+    }
+
+    private void registerBackHandling() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback = this::handleBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
+    }
+
+    private void handleBack() {
+        if (customView != null) {
+            exitFullscreen();
+            return;
+        }
+        if (popupDialog != null && popupDialog.isShowing()) {
+            popupDialog.dismiss();
+            return;
+        }
+        if (webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBackPress < 2000) {
+            finish();
+        } else {
+            lastBackPress = now;
+            Toast.makeText(this, R.string.exit_toast, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // On Android 13+ the OnBackInvokedCallback above handles this.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            handleBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        }
+        if (popupDialog != null && popupDialog.isShowing()) {
+            popupDialog.dismiss();
+        }
+        super.onDestroy();
+    }
+}

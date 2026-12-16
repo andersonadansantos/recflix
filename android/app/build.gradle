@@ -1,0 +1,60 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.recflix.com.br'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.recflix.com.br'
+        minSdk 23
+        targetSdk 36
+        versionCode 2
+        versionName '1.1-webview'
+        buildConfigField "String", "SITE_URL", '"https://recflix.com.br"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def keystore = System.getenv('RECFLIX_KEYSTORE_FILE')
+            if (keystore != null && keystore.trim()) {
+                storeFile file(keystore)
+                storePassword System.getenv('RECFLIX_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RECFLIX_KEY_ALIAS')
+                keyPassword System.getenv('RECFLIX_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            // Permite testar o fluxo com o XAMPP local no emulador (10.0.2.2 = host).
+            buildConfigField "String", "SITE_URL", '"http://10.0.2.2/recflix"'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            debuggable false
+            if (System.getenv('RECFLIX_KEYSTORE_FILE') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
