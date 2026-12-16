@@ -52,6 +52,8 @@ return [
     ],
     'security' => [
         'session_name' => 'RECFLIXSESS',
+        // Duracao do login salvo no navegador (em segundos). Padrao: 30 dias.
+        'session_lifetime' => (int) $env('RECFLIX_SESSION_LIFETIME', '2592000'),
         'max_login_attempts' => 8,
         'lockout_minutes' => 15,
     ],

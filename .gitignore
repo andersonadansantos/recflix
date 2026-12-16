@@ -28,6 +28,7 @@ storage/cache/*
 storage/locks/*
 storage/logs/*
 storage/tv/*
+storage/sessions/*
 !storage/cache/.gitkeep
 !storage/locks/.gitkeep
 !storage/logs/.gitkeep

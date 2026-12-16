@@ -41,13 +41,36 @@ ini_set('error_log', RECFLIX_STORAGE . '/logs/php.log');
 ini_set('memory_limit', '512M');
 
 if (PHP_SAPI !== 'cli' && session_status() !== PHP_SESSION_ACTIVE) {
+    // O login fica salvo no navegador mesmo depois de fechar a aba ou o aplicativo.
+    // O cookie e a sessao no servidor duram 30 dias e sao renovados a cada acesso.
+    $sessionLifetime = max(86400, (int) Config::get('security.session_lifetime', 2592000));
+    $sessionDir = RECFLIX_STORAGE . '/sessions';
+    if (!is_dir($sessionDir)) {
+        @mkdir($sessionDir, 0775, true);
+    }
+    if (is_dir($sessionDir) && is_writable($sessionDir)) {
+        session_save_path($sessionDir);
+    }
+    ini_set('session.gc_maxlifetime', (string) $sessionLifetime);
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '100');
     session_name(Config::get('security.session_name', 'RECFLIXSESS'));
     session_set_cookie_params([
-        'lifetime' => 0,
+        'lifetime' => $sessionLifetime,
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax',
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
     ]);
     session_start();
+    // Renova a validade do cookie a cada acesso (expira so depois de 30 dias sem usar).
+    if (!empty($_SESSION['uid']) && !headers_sent()) {
+        setcookie(session_name(), session_id(), [
+            'expires' => time() + $sessionLifetime,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        ]);
+    }
 }
