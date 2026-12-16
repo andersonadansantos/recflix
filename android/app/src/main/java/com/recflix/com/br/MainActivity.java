@@ -130,6 +130,11 @@ public class MainActivity extends Activity {
         target.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // Permite iframes/subframes de terceiros (ex.: banner Adsterra) carregarem
+                // dentro da pagina; a politica de links externos se aplica ao frame principal.
+                if (!request.isForMainFrame()) {
+                    return false;
+                }
                 return handleUrl(request.getUrl().toString());
             }
 
@@ -221,6 +226,25 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /**
+     * Pop-ups (window.open / anuncios) de http(s) externos carregam no proprio pop-up WebView.
+     * Isso evita bloquear criativos/redirecionamentos de anuncios que saem do dominio do app.
+     */
+    private boolean handlePopupUrl(String url) {
+        UrlPolicy.Decision decision = UrlPolicy.decide(url, SITE_HOST);
+        if (decision == UrlPolicy.Decision.IN_APP || decision == UrlPolicy.Decision.EXTERNAL_APP) {
+            String scheme = Uri.parse(url).getScheme();
+            String normalized = scheme == null ? "" : scheme.toLowerCase(Locale.ROOT);
+            if ("http".equals(normalized) || "https".equals(normalized)) {
+                return false;
+            }
+            openExternal(url);
+            return true;
+        }
+        Log.w(TAG, "Blocked popup URL: " + url);
+        return true;
+    }
+
     private void openExternal(String url) {
         try {
             Uri uri = Uri.parse(url);
@@ -247,13 +271,16 @@ public class MainActivity extends Activity {
         popup.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return handleUrl(request.getUrl().toString());
+                if (!request.isForMainFrame()) {
+                    return false;
+                }
+                return handlePopupUrl(request.getUrl().toString());
             }
 
             @SuppressWarnings("deprecation")
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleUrl(url);
+                return handlePopupUrl(url);
             }
         });
         popup.setWebChromeClient(new WebChromeClient() {
