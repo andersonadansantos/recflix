@@ -110,7 +110,11 @@ function cat_query(array $opts, ?array $profile): array
     $where = ["c.status = 'active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%' "];
     $params = [$pid, $pid];
 
-    if (!empty($opts['type'])) {
+    if (!empty($opts['types']) && is_array($opts['types'])) {
+        $types = array_values($opts['types']);
+        $where[] = 'c.type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+        $params = array_merge($params, $types);
+    } elseif (!empty($opts['type'])) {
         $where[] = 'c.type = ?';
         $params[] = $opts['type'];
     }
@@ -521,7 +525,20 @@ function handle_catalog(string $action, string $method): void
             return $out;
         };
         $topMovies = $ranked(cat_query(['type' => 'movie', 'limit' => 30, 'sort' => 'top'], $profile));
-        $topSeries = $ranked(cat_query(['type' => 'series', 'limit' => 30, 'sort' => 'top'], $profile));
+        // Top 10 geral: filmes, series e animacoes juntos, por mais assistidos.
+        $topAll = $ranked(cat_query(['types' => ['movie', 'series'], 'limit' => 30, 'sort' => 'top'], $profile));
+        // Adicionados recentemente: filmes e series intercalados, do mais novo
+        // para o mais antigo dentro de cada tipo.
+        $recentAll = [];
+        for ($i = 0, $n = max(count($recentMovies), count($recentSeries)); $i < $n; $i++) {
+            if (isset($recentMovies[$i])) {
+                $recentAll[] = $recentMovies[$i];
+            }
+            if (isset($recentSeries[$i])) {
+                $recentAll[] = $recentSeries[$i];
+            }
+        }
+        $recentAll = array_slice($recentAll, 0, 80);
 
         // Lancamentos: filmes e series lancados nos ultimos 90 dias do ano vigente.
         // Independente de TMDB/TVmaze: TMDB (confianca >= 0.72) + data manual + indicador M3U.
@@ -583,13 +600,13 @@ function handle_catalog(string $action, string $method): void
 
         $add('continue', 'Continuar assistindo', $cards($continue), 'continue');
         $add('mylist', 'Minha lista', $cards($mylist), 'mylist');
-        // "Adicionados recentemente" fica acima do Top 10 series.
-        $add('recent-movies', 'Adicionados recentemente', $recentMovies);
+        // "Adicionados recentemente" fica acima do Top 10 e mostra filmes e series.
+        $add('recent-movies', 'Adicionados recentemente', $recentAll);
 
-        // Top 10 series fica acima de "Filmes em destaque".
+        // Top 10 geral (filmes, series e animacoes) fica acima de "Filmes em destaque".
         $topSeriesRow = null;
-        if (count($topSeries) > 0 && ($topSeries[0]['views_count'] ?? 0) > 0) {
-            $topSeriesRow = ['id' => 'top-series', 'title' => 'Top 10 series mais assistidas', 'kind' => 'top10', 'category_id' => null, 'items' => $topSeries];
+        if (count($topAll) > 0 && ($topAll[0]['views_count'] ?? 0) > 0) {
+            $topSeriesRow = ['id' => 'top-series', 'title' => 'Top 10 mais assistidos', 'kind' => 'top10', 'category_id' => null, 'items' => $topAll];
         }
         // Top 10 filmes fica imediatamente abaixo da categoria Animacao.
         $topMoviesRow = null;
@@ -673,7 +690,9 @@ function handle_catalog(string $action, string $method): void
             if (count($items) > 20) {
                 $items = array_slice($items, 0, 20);
             }
+            // Top 10 mostra no maximo 10 titulos.
             if ($row['kind'] === 'top10') {
+                $items = array_slice($items, 0, 10);
                 foreach ($items as $i => &$it) {
                     $it['rank'] = $i + 1;
                 }

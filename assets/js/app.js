@@ -1459,12 +1459,12 @@ const App = (() => {
 
   function streamingLogosBlock() {
     const logos = [
-      { src: 'assets/img/prime.png', alt: 'Prime Video' },
-      { src: 'assets/img/apple.png', alt: 'Apple TV' },
-      { src: 'assets/img/hbo.png', alt: 'HBO Max' },
-      { src: 'assets/img/Disney.png', alt: 'Disney+' },
-      { src: 'assets/img/crunchyroll.png', alt: 'Crunchyroll' },
       { src: 'assets/img/netflix.png', alt: 'Netflix' },
+      { src: 'assets/img/Disney.png', alt: 'Disney+' },
+      { src: 'assets/img/hbo.png', alt: 'HBO Max' },
+      { src: 'assets/img/prime.png', alt: 'Prime Video' },
+      { src: 'assets/img/crunchyroll.png', alt: 'Crunchyroll' },
+      { src: 'assets/img/apple.png', alt: 'Apple TV+' },
       { src: 'assets/img/paramount.png', alt: 'Paramount+' },
       { src: 'assets/img/hulu.png', alt: 'Hulu' },
     ];

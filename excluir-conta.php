@@ -9,7 +9,10 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RECFLIX — Excluir conta</title>
 <meta name="robots" content="index, follow">
-<link rel="stylesheet" href="assets/css/app.css?v=20261297">
+<link rel="icon" href="favicon.ico?v=20261218" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261218">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261218">
+<link rel="stylesheet" href="assets/css/app.css?v=20261325">
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">

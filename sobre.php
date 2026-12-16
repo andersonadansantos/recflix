@@ -16,7 +16,10 @@ $siteName = trim((string) ($settings['site_name'] ?? '')) ?: 'RECFLIX';
 <meta name="description" content="O que e a RECFLIX, de onde vem o catalogo e como a plataforma funciona.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="sobre">
-<link rel="stylesheet" href="assets/css/app.css?v=20261297">
+<link rel="icon" href="favicon.ico?v=20261218" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261218">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261218">
+<link rel="stylesheet" href="assets/css/app.css?v=20261325">
 <style>
   .doc-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .doc-page h1 { font-size: 32px; margin: 0 0 8px; }
