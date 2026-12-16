@@ -1297,7 +1297,6 @@ const App = (() => {
       { id: 'series', label: 'Series', href: '#/series', icon: ICONS.series },
       { id: 'live', label: 'Ao vivo', href: '#/live', icon: ICONS.tv },
       { id: 'tv', label: 'TV', href: '#', icon: ICONS.cast, cast: true },
-      { id: 'mylist', label: 'Minha lista', href: '#/mylist', icon: ICONS.list },
     ];
     items.forEach((i) => nav.appendChild(el('a', {
       href: i.href,
