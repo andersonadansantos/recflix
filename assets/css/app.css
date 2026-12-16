@@ -957,6 +957,11 @@ button { cursor: pointer; }
   .player-ad { max-width: 92vw; }
   .player-ad-body { transform: scale(.85); transform-origin: center; }
 }
+/* Desktop e TV: banner maior e sempre visivel sobre o video */
+@media (min-width: 1024px) {
+  .player-ad { transform: translate(-50%, -50%) scale(1.2); }
+}
+.tv-mode .player-ad { display: flex; transform: translate(-50%, -50%) scale(1.5); }
 
 /* ---------- Anuncio antes da reproducao ---------- */
 .ad-overlay { position: absolute; inset: 0; background: #000; z-index: 8; display: grid; place-items: center; }

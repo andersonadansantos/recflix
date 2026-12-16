@@ -104,7 +104,7 @@ const Player = (() => {
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
       hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
       banner: (data.ads && data.ads.enabled && data.ads.adsterra_banner_code)
-        ? { code: data.ads.adsterra_banner_code, timer: null, closeTimer: null, elapsed: 0, adBox: null }
+        ? { code: data.ads.adsterra_banner_code, timer: null, closeTimer: null, retryTimer: null, elapsed: 0, adBox: null }
         : null,
     };
 
@@ -129,6 +129,8 @@ const Player = (() => {
   /* ---------- Banner do Adsterra dentro do player (a cada 30 min ativos) ---------- */
   const BANNER_INTERVAL_MS = 30 * 60 * 1000;
   const BANNER_CLOSE_DELAY_MS = 5000;
+  const BANNER_RETRY_MS = 3500;
+  const BANNER_MAX_TRIES = 4;
 
   /** Primeira exibicao ao abrir o player; depois repete a cada 30 min de video rodando. */
   function startBannerSchedule() {
@@ -150,6 +152,20 @@ const Player = (() => {
     }, 1000);
   }
 
+  /** Confere se o iframe do anuncio ja recebeu conteudo (ou se e de outro dominio). */
+  function bannerHasAd(container) {
+    if (!container) return false;
+    const frame = container.querySelector('iframe');
+    if (!frame) return false;
+    try {
+      const doc = frame.contentDocument;
+      if (!doc) return true;
+      return !!(doc.querySelector('img, a, iframe, ins') || (doc.body && doc.body.textContent.trim()));
+    } catch (e) {
+      return true;
+    }
+  }
+
   function showBanner() {
     if (!st || !st.banner) return;
     const banner = st.banner;
@@ -160,6 +176,17 @@ const Player = (() => {
     root.appendChild(adBox);
     banner.adBox = adBox;
     injectBanner(adBody, banner.code);
+    // Se o anuncio nao carregar (bloqueio ou falha de rede), tenta de novo.
+    let tries = 1;
+    const retry = () => {
+      if (!adBox.isConnected || !st || st.banner !== banner) return;
+      if (bannerHasAd(adBody) || tries >= BANNER_MAX_TRIES) return;
+      tries += 1;
+      adBody.replaceChildren();
+      injectBanner(adBody, banner.code);
+      banner.retryTimer = setTimeout(retry, BANNER_RETRY_MS);
+    };
+    banner.retryTimer = setTimeout(retry, BANNER_RETRY_MS);
     // O botao de fechar so aparece depois do tempo minimo de exibicao.
     banner.closeTimer = setTimeout(() => {
       if (adBox.isConnected) adClose.classList.add('show');
@@ -167,6 +194,8 @@ const Player = (() => {
     adClose.addEventListener('click', () => {
       clearTimeout(banner.closeTimer);
       banner.closeTimer = null;
+      clearTimeout(banner.retryTimer);
+      banner.retryTimer = null;
       banner.adBox = null;
       adBox.remove();
     });
@@ -853,6 +882,7 @@ const Player = (() => {
     if (st.banner) {
       clearInterval(st.banner.timer);
       clearTimeout(st.banner.closeTimer);
+      clearTimeout(st.banner.retryTimer);
     }
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('click', closeSettingsOnOutside);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recflix-shell-v18';
+const CACHE_NAME = 'recflix-shell-v19';
 // CSS e JS entram no cache pelo primeiro acesso, com a versao na URL.
 const SHELL = [
   './',
