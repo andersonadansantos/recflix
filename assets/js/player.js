@@ -3,6 +3,7 @@ const Player = (() => {
   const root = document.getElementById('player-root');
   let st = null;
   const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+  const ADSTERRA_BANNER_FALLBACK = `<script>\n  atOptions = {\n    'key' : '4798967704a8555088e52b5688c1555c',\n    'format' : 'iframe',\n    'height' : 300,\n    'width' : 160,\n    'params' : {}\n  };\n</script>\n<script data-cfasync="false" src="https://bancadeltempoidea.org/22/4798967704a8555088e52b5688c1555c"></script>`;
   const CAST_SRC = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
 
   /** Baixa um script externo uma unica vez, so quando ele e realmente usado. */
@@ -103,8 +104,8 @@ const Player = (() => {
       hideTimer: null, saveTimer: null, lastSaved: 0, nextTimer: null, countdownTimer: null,
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
       hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
-      banner: (data.ads && data.ads.enabled && data.ads.adsterra_banner_code)
-        ? { code: data.ads.adsterra_banner_code, timer: null, closeTimer: null, retryTimer: null, elapsed: 0, adBox: null }
+      banner: (data.ads && data.ads.enabled && (data.ads.adsterra_banner_code || ADSTERRA_BANNER_FALLBACK))
+        ? { code: data.ads.adsterra_banner_code || ADSTERRA_BANNER_FALLBACK, timer: null, closeTimer: null, retryTimer: null, elapsed: 0, adBox: null }
         : null,
     };
 
@@ -213,6 +214,9 @@ const Player = (() => {
       const s = document.createElement('script');
       Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
       s.text = old.text || '';
+      // Preserva a ordem de execucao (atOptions antes do script externo),
+      // mesmo injetado dinamicamente (importante em WebView/Android).
+      s.async = false;
       container.appendChild(s);
     });
   }
