@@ -1260,7 +1260,7 @@ function handle_admin(string $action, string $method): void
                 Http::fail('Ative a integracao e configure a credencial do TMDB antes de processar.', 422, 'validation');
             }
             $limit = max(1, min(20, (int) Http::input($body, 'limit', 5)));
-            $lockFile = RECFLIX_STORAGE . '/locks/tmdb_batch.lock';
+            $lockFile = RECFLIX_LOCKS . '/tmdb_batch.lock';
             $lock = @fopen($lockFile, 'c');
             if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
                 Http::fail('Ja existe um processamento TMDB em andamento.', 409, 'busy');

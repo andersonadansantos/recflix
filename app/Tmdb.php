@@ -814,7 +814,7 @@ class Tmdb
         if (!self::enabled() || self::setting('tmdb_auto_sync', '0') !== '1') {
             return;
         }
-        $lockFile = RECFLIX_STORAGE . '/locks/tmdb.lock';
+        $lockFile = RECFLIX_LOCKS . '/tmdb.lock';
         $lock = @fopen($lockFile, 'c');
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             return;

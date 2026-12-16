@@ -35,6 +35,20 @@ foreach ([RECFLIX_STORAGE, RECFLIX_STORAGE . '/logs', RECFLIX_STORAGE . '/locks'
     }
 }
 
+// Diretorio de locks gravavel pelo processo web. Em producao (deploy via docker cp)
+// a pasta storage/locks pode ficar com dono diferente do Apache e bloquear o
+// agendador; nesse caso usa-se o diretorio temporario do sistema.
+$lockDir = RECFLIX_STORAGE . '/locks';
+if (!is_dir($lockDir) || !is_writable($lockDir)) {
+    $lockDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . '/recflix-locks';
+    if (!is_dir($lockDir)) {
+        @mkdir($lockDir, 0777, true);
+    }
+}
+if (!defined('RECFLIX_LOCKS')) {
+    define('RECFLIX_LOCKS', $lockDir);
+}
+
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 ini_set('error_log', RECFLIX_STORAGE . '/logs/php.log');

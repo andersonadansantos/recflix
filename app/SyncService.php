@@ -152,7 +152,7 @@ class SyncService
      */
     public static function tick(): void
     {
-        $lockFile = RECFLIX_STORAGE . '/locks/scheduler.lock';
+        $lockFile = RECFLIX_LOCKS . '/scheduler.lock';
         $lock = @fopen($lockFile, 'c');
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             return;

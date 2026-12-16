@@ -41,7 +41,7 @@ class Importer
     private function execute(int $runId, ?string $text): array
     {
         $this->runId = $runId;
-        $lock = @fopen(RECFLIX_STORAGE . '/locks/list-' . $this->listId . '.lock', 'c');
+        $lock = @fopen(RECFLIX_LOCKS . '/list-' . $this->listId . '.lock', 'c');
         if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
             Db::update('sync_runs', [
                 'status' => 'error',
