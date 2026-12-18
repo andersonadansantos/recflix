@@ -43,7 +43,7 @@
 <meta name="twitter:image" content="assets/img/og-recflix.jpg">
 <meta name="twitter:image:alt" content="Logo RECFLIX com a frase Filmes, séries e TV ao vivo">
 <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
-<link rel="stylesheet" href="assets/css/app.css?v=20261330">
+<link rel="stylesheet" href="assets/css/app.css?v=20261331">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -159,9 +159,19 @@
 <a class="skip-link" href="#main">Ir para o conteudo</a>
 
 <!-- Estado: carregando -->
-<div id="boot" class="boot">
+<div id="boot" class="boot" role="status" aria-label="Carregando">
   <div class="boot-logo"><img src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></div>
-  <div class="spinner" role="status" aria-label="Carregando"></div>
+  <!-- From Uiverse.io by aadium - https://uiverse.io/aadium/friendly-puma-64
+       MIT License, Copyright (c) aadium (Aadi Umrani) -->
+  <div class="boot-loader">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 66" height="100px" width="100px" class="boot-spinner" aria-hidden="true">
+      <circle stroke="url(#boot-gradient)" r="20" cy="33" cx="33" stroke-width="1" fill="transparent" class="boot-path"></circle>
+      <linearGradient id="boot-gradient">
+        <stop stop-opacity="1" stop-color="#fe0000" offset="0%"></stop>
+        <stop stop-opacity="0" stop-color="#af3dff" offset="100%"></stop>
+      </linearGradient>
+    </svg>
+  </div>
 </div>
 
 <!-- Aplicacao -->
@@ -203,11 +213,11 @@
 <script src="assets/js/ui.js?v=20261273"></script>
 <script src="assets/js/player.js?v=20261328"></script>
 <script src="assets/js/cast.js?v=20261324"></script>
-<script src="assets/js/app.js?v=20261330"></script>
+<script src="assets/js/app.js?v=20261331"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js?v=23').then((reg) => {
+    navigator.serviceWorker.register('sw.js?v=24').then((reg) => {
       reg.update().catch(() => {});
     }).catch(() => {});
     // Quando uma versao nova do site assume o controle, recarrega uma vez

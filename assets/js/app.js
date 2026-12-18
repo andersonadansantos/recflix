@@ -127,11 +127,12 @@ const App = (() => {
       // Aviso informativo de cookies: aparece uma vez por navegador.
       if (adConsent() === '') showConsentBar();
       document.body.classList.toggle('tv-mode', State.tvMode);
-      bootScreen.classList.add('hidden');
       app.classList.remove('hidden');
       const fbHandled = await handleFacebookReturn();
       const ggHandled = await handleGoogleReturn();
-      if (!fbHandled && !ggHandled) route();
+      if (!fbHandled && !ggHandled) await route();
+      // Mantem o loader ate a primeira tela terminar de carregar.
+      bootScreen.classList.add('hidden');
     } catch (err) {
       bootScreen.innerHTML = '';
       bootScreen.append(el('div', { class: 'brand' }, brandLogo()),
@@ -235,7 +236,7 @@ const App = (() => {
     return true;
   }
 
-  function route() {
+  async function route() {
     cleanup();
     const raw = (location.hash || '#/home').replace(/^#/, '');
     const [path, queryString] = raw.split('?');
@@ -244,31 +245,29 @@ const App = (() => {
     const publicPages = ['/', '', '/home', '/movies', '/series', '/live', '/search', '/title', '/plans'];
     if (!State.user) {
       if (State.resetToken) {
-        renderReset();
-        return;
+        return renderReset();
       }
-      if (path === '/register') { renderRegister(); return; }
-      if (path === '/forgot') { renderForgot(); return; }
-      if (path === '/login') { renderLogin(); return; }
-      if (!publicPages.includes(path)) { renderLogin(); return; }
+      if (path === '/register') { return renderRegister(); }
+      if (path === '/forgot') { return renderForgot(); }
+      if (path === '/login') { return renderLogin(); }
+      if (!publicPages.includes(path)) { return renderLogin(); }
     } else if (!State.profile && !publicPages.includes(path)) {
-      renderProfiles();
-      return;
+      return renderProfiles();
     }
 
     const parts = path.split('/').filter(Boolean);
     switch (parts[0]) {
-      case 'movies': renderBrowse('movie'); break;
-      case 'series': renderBrowse('series'); break;
-      case 'live': renderBrowse('live'); break;
-      case 'search': renderSearch(query.get('q') || ''); break;
-      case 'mylist': renderMyList(); break;
-      case 'history': renderHistory(); break;
-      case 'account': renderAccount(); break;
-      case 'plans': renderPlans(); break;
-      case 'title': renderDetails(parts[1], parseInt(parts[2], 10)); break;
-      case 'profiles': renderProfiles(true); break;
-      default: renderHome();
+      case 'movies': return renderBrowse('movie');
+      case 'series': return renderBrowse('series');
+      case 'live': return renderBrowse('live');
+      case 'search': return renderSearch(query.get('q') || '');
+      case 'mylist': return renderMyList();
+      case 'history': return renderHistory();
+      case 'account': return renderAccount();
+      case 'plans': return renderPlans();
+      case 'title': return renderDetails(parts[1], parseInt(parts[2], 10));
+      case 'profiles': return renderProfiles(true);
+      default: return renderHome();
     }
   }
 
