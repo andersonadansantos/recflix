@@ -187,6 +187,7 @@ function cat_categories(string $type): array
          FROM categories cat
          JOIN contents c ON c.category_id = cat.id AND c.status = 'active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%' 
          WHERE cat.type = ? AND c.type = ?
+           AND LOWER(cat.name) NOT LIKE '%lançamento%' AND LOWER(cat.name) NOT LIKE '%lancamento%' AND LOWER(cat.name) NOT LIKE '%launch%'
          GROUP BY cat.id, cat.name, cat.slug, cat.sort
          ORDER BY cat.sort ASC, cat.name ASC",
         [$type, $type]
@@ -211,27 +212,30 @@ function cat_launchIdsCompute(string $type, int $days = 90): array
 {
     $mediaType = $type === 'series' ? 'tv' : 'movie';
 
-    // Indicador M3U: grupo marcado como lancamento. Para series o grupo fica em
+    // Indicador M3U: grupo marcado como lancamento. Os itens dessas secoes
+    // entram sempre nas linhas "Filmes em lancamento" e "Series em lancamento",
+    // sem filtro de ano ou de data de estreia. Para series o grupo fica em
     // content_sources (c.group_title e nulo), entao verificamos via EXISTS.
+    // Tambem entra quem ficou na categoria "Lancamentos" (mesmo que a fonte
+    // ativa atual seja de outro grupo da lista).
+    $catIndicator = "(c.category_id IS NOT NULL AND EXISTS (SELECT 1 FROM categories ct
+                    WHERE ct.id = c.category_id
+                      AND (LOWER(ct.name) LIKE '%lancamento%' OR LOWER(ct.name) LIKE '%lançamento%' OR LOWER(ct.name) LIKE '%launch%')))";
     if ($type === 'series') {
         $m3uIndicator = "(EXISTS (SELECT 1 FROM content_sources cs
                           WHERE cs.content_id = c.id AND cs.is_active = 1
                             AND (LOWER(COALESCE(cs.group_title,'')) LIKE '%lancamento%'
                               OR LOWER(COALESCE(cs.group_title,'')) LIKE '%lançamento%'
                               OR LOWER(COALESCE(cs.group_title,'')) LIKE '%launch%'))
-                 AND (c.year IS NULL OR c.year = YEAR(CURDATE()))
-                 AND (m.content_id IS NULL OR m.release_date IS NULL OR m.release_date = ''
-                      OR (m.release_date <= CURDATE() AND m.release_date >= DATE_SUB(CURDATE(), INTERVAL $days DAY))))";
+                 OR $catIndicator)";
     } else {
-        $m3uIndicator = "((LOWER(COALESCE(c.group_title,'')) LIKE '%lancamento%'
+        $m3uIndicator = "(LOWER(COALESCE(c.group_title,'')) LIKE '%lancamento%'
                   OR LOWER(COALESCE(c.name,'')) LIKE '%lancamento%'
                   OR LOWER(COALESCE(c.group_title,'')) LIKE '%lançamento%'
                   OR LOWER(COALESCE(c.name,'')) LIKE '%lançamento%'
                   OR LOWER(COALESCE(c.group_title,'')) LIKE '%launch%'
-                  OR LOWER(COALESCE(c.name,'')) LIKE '%launch%')
-                 AND (c.year IS NULL OR c.year = YEAR(CURDATE()))
-                 AND (m.content_id IS NULL OR m.release_date IS NULL OR m.release_date = ''
-                      OR (m.release_date <= CURDATE() AND m.release_date >= DATE_SUB(CURDATE(), INTERVAL $days DAY))))";
+                  OR LOWER(COALESCE(c.name,'')) LIKE '%launch%'
+                  OR $catIndicator)";
     }
 
     $sql = "SELECT c.id
