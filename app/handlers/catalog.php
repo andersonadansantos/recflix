@@ -153,15 +153,21 @@ function cat_query(array $opts, ?array $profile): array
         'year' => 'c.year DESC, c.sort_name ASC',
         'popular' => 'watches DESC, c.created_at DESC',
         'top' => 'c.views_count DESC, c.created_at DESC',
+        'release' => "COALESCE(NULLIF(m.release_date,''), c.release_date, '0000-01-01') DESC, c.id DESC",
         default => 'c.created_at DESC, c.id DESC',
     };
+    // A contagem de reproducoes por titulo so e necessaria para ordenar por
+    // popularidade; nas demais consultas ela e omitida para poupar o banco.
+    $watchesSql = $sort === 'popular'
+        ? '(SELECT COUNT(*) FROM history h2 WHERE h2.content_id = c.id) AS watches'
+        : '0 AS watches';
 
     $whereSql = implode(' AND ', $where);
-            $select = "SELECT c.id, c.type, c.name, c.poster, c.platform, c.year, c.genre, c.age_rating, c.episode_count, c.season_count, c.views_count, c.created_at, COALESCE(NULLIF(m.release_date,''), c.release_date) AS release_date,
+    $select = "SELECT c.id, c.type, c.name, c.poster, c.platform, c.year, c.genre, c.age_rating, c.episode_count, c.season_count, c.views_count, c.created_at, COALESCE(NULLIF(m.release_date,''), c.release_date) AS release_date,
         h.position, h.duration, h.episode_id, h.updated_at AS watched_at,
         m.vote_average,
         (SELECT COUNT(*) FROM favorites f WHERE f.content_id = c.id AND f.profile_id = ?) AS in_list,
-        (SELECT COUNT(*) FROM history h2 WHERE h2.content_id = c.id) AS watches
+        $watchesSql
         FROM contents c
         LEFT JOIN history h ON h.content_id = c.id AND h.profile_id = ?
         LEFT JOIN tmdb_meta m ON m.content_id = c.id
@@ -536,33 +542,13 @@ function handle_catalog(string $action, string $method): void
         $buildLaunch = static function (string $type) use ($profile): array {
             $days = $type === 'movie' ? 180 : 90;
             $ids = cat_launchIds($type, $days);
-            $out = [];
-            if ($ids) {
-                $byId = [];
-                foreach (cat_query(['limit' => 10000, 'ids' => $ids], $profile) as $row) {
-                    $byId[(int) $row['id']] = $row;
-                }
-                foreach ($ids as $id) {
-                    if (isset($byId[$id])) {
-                        $out[] = cat_row($byId[$id]);
-                    }
-                }
+            if (!$ids) {
+                return [];
             }
-            // Garante ordenacao por data real de estreia (mais recente primeiro).
-            usort($out, static function (array $a, array $b): int {
-                $da = (string) ($a['release_date'] ?? '');
-                $db = (string) ($b['release_date'] ?? '');
-                $hasA = preg_match('/^\d{4}-\d{2}-\d{2}/', $da) === 1;
-                $hasB = preg_match('/^\d{4}-\d{2}-\d{2}/', $db) === 1;
-                if ($hasA && $hasB) {
-                    $cmp = strcmp($db, $da);
-                    if ($cmp !== 0) return $cmp;
-                } elseif ($hasA !== $hasB) {
-                    return $hasA ? -1 : 1;
-                }
-                return ((int) ($b['id'] ?? 0)) <=> ((int) ($a['id'] ?? 0));
-            });
-            return $out;
+            // A home mostra no maximo 20 itens por linha. Busca uma reserva
+            // ordenada pela data de estreia, em vez de carregar todos os IDs.
+            $rows = cat_query(['limit' => 140, 'ids' => $ids, 'sort' => 'release'], $profile);
+            return array_map('cat_row', $rows);
         };
         $launchMovies = $buildLaunch('movie');
         $launchSeries = $buildLaunch('series');
@@ -571,11 +557,13 @@ function handle_catalog(string $action, string $method): void
         $newSeasonIds = cat_newSeasonSeriesIds();
         $newSeasonSeries = [];
         if ($newSeasonIds) {
+            // Pega apenas os primeiros IDs (ja ordenados do mais recente).
+            $pick = array_slice($newSeasonIds, 0, 140);
             $byId = [];
-            foreach (cat_query(['limit' => 10000, 'ids' => $newSeasonIds], $profile) as $row) {
+            foreach (cat_query(['limit' => 140, 'ids' => $pick], $profile) as $row) {
                 $byId[(int) $row['id']] = $row;
             }
-            foreach ($newSeasonIds as $id) {
+            foreach ($pick as $id) {
                 if (isset($byId[$id])) {
                     $newSeasonSeries[] = cat_row($byId[$id]);
                 }
@@ -706,7 +694,7 @@ function handle_catalog(string $action, string $method): void
         Http::ok([
             'hero' => array_map(static fn ($c) => cat_row($c) + [
                 'description' => $c['description'],
-                'backdrop' => $c['backdrop'],
+                'backdrop' => cat_img($c['backdrop'], 'w1280'),
                 'featured' => (int) $c['featured'],
                 'trending' => $heroTrending,
             ], $hero),

@@ -135,10 +135,23 @@ function posterFallback(name) {
   return el('div', { class: 'poster-fallback', text: name || 'Sem imagem' });
 }
 
-function safeImage(src, alt, name) {
+/* Troca o tamanho de uma imagem do TMDB (ex.: w342 -> w185). */
+function tmdbImage(src, size) {
+  return String(src || '').replace(/(image\.tmdb\.org\/t\/p\/)[^/]+\//, `$1${size}/`);
+}
+
+function safeImage(src, alt, name, opts = {}) {
   const wrap = el('span', { class: 'media-fill' });
   if (src) {
-    const img = el('img', { src, alt: alt || '', loading: 'lazy', decoding: 'async' });
+    const attrs = { src, alt: alt || '', loading: 'lazy', decoding: 'async' };
+    // Cards usam w342; oferece w185 para telas pequenas e economiza dados.
+    if (!opts.srcset && /image\.tmdb\.org\/t\/p\/w342\//.test(src)) {
+      attrs.srcset = `${tmdbImage(src, 'w185')} 185w, ${src} 342w`;
+      attrs.sizes = '(max-width: 640px) 32vw, 170px';
+    }
+    if (opts.srcset) { attrs.srcset = opts.srcset; attrs.sizes = opts.sizes || '100vw'; }
+    if (opts.fetchpriority) attrs.fetchpriority = opts.fetchpriority;
+    const img = el('img', attrs);
     img.addEventListener('error', () => {
       img.remove();
       wrap.appendChild(posterFallback(name));
@@ -293,6 +306,35 @@ function createRow(row) {
   const wrap = el('div', { class: 'row-wrap' }, track, left, right);
   section.append(header, wrap);
   return section;
+}
+
+/*
+ * Linha sob demanda: monta o conteudo so quando ela chega perto da tela.
+ * Isso reduz muito o HTML e as imagens carregadas na abertura da home.
+ */
+const rowObserver = ('IntersectionObserver' in window)
+  ? new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const holder = entry.target;
+        rowObserver.unobserve(holder);
+        const row = holder._rowData;
+        if (row && holder.isConnected) holder.replaceWith(createRow(row));
+      });
+    }, { rootMargin: '400px 0px' })
+  : null;
+
+function lazyRow(row) {
+  if (!rowObserver) return createRow(row);
+  const track = el('div', { class: 'row-track row-lazy-track' });
+  for (let i = 0; i < 7; i++) track.appendChild(el('div', { class: 'skel skel-card' }));
+  const holder = el('section', { class: 'row row-lazy', dataset: { row: row.id } },
+    el('div', { class: 'row-head' }, el('h2', { class: 'row-title', text: row.title })),
+    track,
+  );
+  holder._rowData = row;
+  rowObserver.observe(holder);
+  return holder;
 }
 
 function createGrid(items, options = {}) {

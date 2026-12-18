@@ -51,15 +51,37 @@ if ($method === 'GET' && in_array($action, $cacheable, true)) {
     $profile = Auth::profile();
     $cacheKey = Cache::key($action, $params, $profile ? (int) $profile['id'] : 0);
     $cached = Cache::get($cacheKey);
+    // Respostas JSON grandes vao comprimidas (gzip) quando o navegador aceita.
+    $gzipOut = static function (string $out): string {
+        if (strlen($out) < 1024 || !function_exists('gzencode')) {
+            return $out;
+        }
+        if (ini_get('zlib.output_compression')) {
+            return $out;
+        }
+        if (stripos((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip') === false) {
+            return $out;
+        }
+        if (headers_sent()) {
+            return $out;
+        }
+        $gz = gzencode($out, 5);
+        if ($gz === false) {
+            return $out;
+        }
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        return $gz;
+    };
     if ($cached !== null) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         header('X-Cache: HIT');
-        echo $cached;
+        echo $gzipOut($cached);
         exit;
     }
     ob_start();
-    register_shutdown_function(static function () use ($cacheKey) {
+    register_shutdown_function(static function () use ($cacheKey, $action, $gzipOut) {
         $out = ob_get_clean();
         if (is_string($out) && $out !== '' && http_response_code() === 200) {
             // A home e a resposta mais pedida e a mais cara: fica por 5 minutos.
@@ -67,7 +89,7 @@ if ($method === 'GET' && in_array($action, $cacheable, true)) {
             Cache::set($cacheKey, $out, $action === 'home' ? 300 : 90);
             header('X-Cache: MISS');
         }
-        echo $out;
+        echo $gzipOut((string) $out);
     });
 }
 

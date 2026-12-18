@@ -1379,7 +1379,12 @@ const App = (() => {
       const item = slides[index];
       if (!item) { hero.classList.add('hidden'); return; }
       clear(bg);
-      const media = safeImage(item.backdrop || item.poster, item.name, item.name);
+      const heroSrc = item.backdrop ? tmdbImage(item.backdrop, 'w1280') : item.poster;
+      const media = safeImage(heroSrc, item.name, item.name, {
+        srcset: item.backdrop ? `${tmdbImage(heroSrc, 'w780')} 780w, ${heroSrc} 1280w` : null,
+        sizes: '100vw',
+        fetchpriority: 'high',
+      });
       bg.appendChild(media);
       const heroImg = media.querySelector('img');
       if (heroImg) {
@@ -1428,8 +1433,10 @@ const App = (() => {
     renderSlide();
     restartHeroTimer();
 
-    data.rows.forEach((row) => {
-      rowsSlot.appendChild(createRow(row));
+    data.rows.forEach((row, i) => {
+      // As primeiras linhas entram na hora; as demais so quando se aproximam
+      // da area visivel, para a home abrir mais rapido.
+      rowsSlot.appendChild(i < 2 ? createRow(row) : lazyRow(row));
     });
     rowsSlot.appendChild(seoHomeBlock());
   }
@@ -1467,7 +1474,7 @@ const App = (() => {
       { src: 'assets/img/hulu.png', alt: 'Hulu' },
     ];
     const track = el('div', { class: 'streaming-logos' });
-    logos.forEach((l) => track.appendChild(el('img', { src: l.src, alt: l.alt, loading: 'lazy' })));
+    logos.forEach((l) => track.appendChild(el('img', { src: l.src, alt: l.alt, loading: 'lazy', decoding: 'async' })));
     track.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         e.preventDefault();
