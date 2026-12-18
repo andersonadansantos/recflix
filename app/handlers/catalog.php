@@ -600,8 +600,8 @@ function handle_catalog(string $action, string $method): void
 
         $add('continue', 'Continuar assistindo', $cards($continue), 'continue');
         $add('mylist', 'Minha lista', $cards($mylist), 'mylist');
-        // "Adicionados recentemente" fica acima do Top 10 e mostra filmes e series.
-        $add('recent-movies', 'Adicionados recentemente', $recentAll);
+        // "Chegando agora" fica acima do Top 10 e mostra filmes e series.
+        $add('recent-movies', 'Chegando agora', $recentAll);
 
         // Top 10 geral (filmes, series e animacoes) fica acima de "Filmes em destaque".
         $topSeriesRow = null;
