@@ -200,6 +200,7 @@ $schema = [
   last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_src (list_id, dedupe_key),
   KEY idx_list_active (list_id, is_active),
+  KEY idx_active_group (is_active, content_id, group_title),
   KEY idx_content (content_id),
   KEY idx_episode (episode_id),
   CONSTRAINT fk_src_content FOREIGN KEY (content_id) REFERENCES contents(id) ON DELETE CASCADE,
