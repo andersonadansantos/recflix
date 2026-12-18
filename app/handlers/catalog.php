@@ -210,8 +210,6 @@ function cat_launchIds(string $type, int $days = 90): array
 
 function cat_launchIdsCompute(string $type, int $days = 90): array
 {
-    $mediaType = $type === 'series' ? 'tv' : 'movie';
-
     // Indicador M3U: grupo marcado como lancamento. Os itens dessas secoes
     // entram sempre nas linhas "Filmes em lancamento" e "Series em lancamento",
     // sem filtro de ano ou de data de estreia. Para series o grupo fica em
@@ -230,32 +228,21 @@ function cat_launchIdsCompute(string $type, int $days = 90): array
                  OR $catIndicator)";
     } else {
         $m3uIndicator = "(LOWER(COALESCE(c.group_title,'')) LIKE '%lancamento%'
-                  OR LOWER(COALESCE(c.name,'')) LIKE '%lancamento%'
                   OR LOWER(COALESCE(c.group_title,'')) LIKE '%lançamento%'
-                  OR LOWER(COALESCE(c.name,'')) LIKE '%lançamento%'
                   OR LOWER(COALESCE(c.group_title,'')) LIKE '%launch%'
-                  OR LOWER(COALESCE(c.name,'')) LIKE '%launch%'
                   OR $catIndicator)";
     }
 
+    // Somente itens das secoes de lancamento das listas entram nestas linhas.
+    // Data de estreia (TMDB ou manual) nao coloca titulo antigo aqui: ele fica
+    // apenas na categoria de origem.
     $sql = "SELECT c.id
          FROM contents c
          LEFT JOIN tmdb_meta m ON m.content_id = c.id
          WHERE c.type = ? AND c.status = 'active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%' 
-           AND (
-                (m.content_id IS NOT NULL AND m.media_type = ? AND m.confidence >= 0.72
-                 AND m.release_date IS NOT NULL AND m.release_date <> ''
-                 AND m.release_date <= CURDATE()
-                 AND m.release_date >= DATE_SUB(CURDATE(), INTERVAL $days DAY))
-             OR
-                (c.release_date IS NOT NULL
-                 AND c.release_date <= CURDATE()
-                 AND c.release_date >= DATE_SUB(CURDATE(), INTERVAL $days DAY))
-             OR
-                $m3uIndicator
-           )
+           AND $m3uIndicator
          ORDER BY COALESCE(NULLIF(m.release_date,''), c.release_date, '0000-01-01') DESC, c.id DESC";
-    $rows = Db::all($sql, [$type, $mediaType]);
+    $rows = Db::all($sql, [$type]);
     return array_map('intval', array_column($rows, 'id'));
 }
 
