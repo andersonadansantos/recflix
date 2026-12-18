@@ -222,21 +222,24 @@ function cat_launchIdsCompute(string $type, int $days = 90): array
     // content_sources (c.group_title e nulo), entao verificamos via EXISTS.
     // Tambem entra quem ficou na categoria "Lancamentos" (mesmo que a fonte
     // ativa atual seja de outro grupo da lista).
-    $catIndicator = "(c.category_id IS NOT NULL AND EXISTS (SELECT 1 FROM categories ct
-                    WHERE ct.id = c.category_id
-                      AND (LOWER(ct.name) LIKE '%lancamento%' OR LOWER(ct.name) LIKE '%lançamento%' OR LOWER(ct.name) LIKE '%launch%')))";
+    // Categorias e fontes de lancamento sao resolvidas uma unica vez em
+    // subconsultas; antes um EXISTS correlacionado deixava isso muito lento.
+    $launchCatSql = "SELECT ct.id FROM categories ct
+                    WHERE LOWER(ct.name) LIKE '%lancamento%'
+                       OR LOWER(ct.name) LIKE '%lançamento%'
+                       OR LOWER(ct.name) LIKE '%launch%'";
+    $launchSrcSql = "SELECT cs.content_id FROM content_sources cs
+                    WHERE cs.is_active = 1
+                      AND (LOWER(COALESCE(cs.group_title,'')) LIKE '%lancamento%'
+                        OR LOWER(COALESCE(cs.group_title,'')) LIKE '%lançamento%'
+                        OR LOWER(COALESCE(cs.group_title,'')) LIKE '%launch%')";
     if ($type === 'series') {
-        $m3uIndicator = "(EXISTS (SELECT 1 FROM content_sources cs
-                          WHERE cs.content_id = c.id AND cs.is_active = 1
-                            AND (LOWER(COALESCE(cs.group_title,'')) LIKE '%lancamento%'
-                              OR LOWER(COALESCE(cs.group_title,'')) LIKE '%lançamento%'
-                              OR LOWER(COALESCE(cs.group_title,'')) LIKE '%launch%'))
-                 OR $catIndicator)";
+        $m3uIndicator = "(c.category_id IN ($launchCatSql) OR c.id IN ($launchSrcSql))";
     } else {
-        $m3uIndicator = "(LOWER(COALESCE(c.group_title,'')) LIKE '%lancamento%'
+        $m3uIndicator = "(c.category_id IN ($launchCatSql)
+                  OR LOWER(COALESCE(c.group_title,'')) LIKE '%lancamento%'
                   OR LOWER(COALESCE(c.group_title,'')) LIKE '%lançamento%'
-                  OR LOWER(COALESCE(c.group_title,'')) LIKE '%launch%'
-                  OR $catIndicator)";
+                  OR LOWER(COALESCE(c.group_title,'')) LIKE '%launch%')";
     }
 
     // Somente itens das secoes de lancamento das listas entram nestas linhas.
