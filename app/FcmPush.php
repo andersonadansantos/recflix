@@ -100,24 +100,164 @@ class FcmPush
     }
 
     /**
-     * Notifica todos os dispositivos quando a lista "Chegando agora" muda.
-     * Chamado apos importacoes bem-sucedidas que adicionaram titulos.
+     * Metade da sinopse, sem HTML, limitada a 500 caracteres para nao estourar
+     * o payload da notificacao. Sem sinopse retorna string vazia.
+     */
+    public static function synopsisExcerpt(?string $text, int $maxChars = 500): string
+    {
+        $text = trim((string) $text);
+        if ($text === '') {
+            return '';
+        }
+        $text = preg_replace('/\s+/u', ' ', strip_tags($text)) ?? '';
+        $length = mb_strlen($text);
+        if ($length === 0) {
+            return '';
+        }
+        $half = (int) ceil($length / 2);
+        $excerpt = mb_substr($text, 0, $half);
+        if ($half < $length) {
+            $excerpt = rtrim($excerpt) . '...';
+        }
+        $maxChars = max(80, $maxChars);
+        if (mb_strlen($excerpt) > $maxChars) {
+            $excerpt = rtrim(mb_substr($excerpt, 0, $maxChars - 3)) . '...';
+        }
+        return $excerpt;
+    }
+
+    /** URL absoluta da capa, em tamanho reduzido para a notificacao. */
+    private static function pushImageUrl(?string $poster): string
+    {
+        $url = trim((string) $poster);
+        if ($url === '') {
+            return '';
+        }
+        if (str_starts_with($url, '//')) {
+            return 'https:' . $url;
+        }
+        if (preg_match('~^(https?://image\.tmdb\.org/t/p/)[^/]+(/.*)$~i', $url, $m)) {
+            return $m[1] . 'w342' . $m[2];
+        }
+        if (preg_match('~^https?://~i', $url)) {
+            return $url;
+        }
+        return rtrim(Mailer::siteUrl(), '/') . '/' . ltrim($url, '/');
+    }
+
+    /**
+     * Seleciona os cinco ultimos conteudos das secoes "Chegando agora",
+     * "Filmes em lancamento", "Series em lancamento" e "Filmes em destaque".
+     * Filmes e series sao intercalados, na mesma ordem da home, para o push
+     * refletir o que o usuario ve na secao "Chegando agora".
+     */
+    public static function latestPushItems(int $limit = 5): array
+    {
+        $limit = max(1, min(5, $limit));
+        require_once RECFLIX_ROOT . '/app/handlers/catalog.php';
+
+        $launchMovies = array_flip(cat_launchIds('movie', 180));
+        $launchSeries = array_flip(cat_launchIds('series', 90));
+        $year = (int) date('Y');
+        $featuredYears = [$year - 1, $year];
+
+        $fetch = static function (string $type) use ($limit): array {
+            return Db::all(
+                "SELECT id, type, name, description, poster, year
+                   FROM contents
+                  WHERE status = 'active' AND is_adult = 0
+                    AND LOWER(name) NOT LIKE '%[xxx]%'
+                    AND LOWER(name) NOT LIKE '%[adulto]%'
+                    AND type = ?
+                  ORDER BY created_at DESC, id DESC LIMIT $limit",
+                [$type]
+            );
+        };
+
+        $movies = $fetch('movie');
+        $series = $fetch('series');
+        $rows = [];
+        for ($i = 0; $i < $limit; $i++) {
+            if (isset($movies[$i])) {
+                $rows[] = $movies[$i];
+            }
+            if (isset($series[$i])) {
+                $rows[] = $series[$i];
+            }
+        }
+        $rows = array_slice($rows, 0, $limit);
+
+        $items = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['id'];
+            $type = (string) $r['type'];
+            $sections = ['Chegando agora'];
+            if ($type === 'movie' && isset($launchMovies[$id])) {
+                $sections[] = 'Filmes em lancamento';
+            }
+            if ($type === 'series' && isset($launchSeries[$id])) {
+                $sections[] = 'Series em lancamento';
+            }
+            if ($type === 'movie' && in_array((int) $r['year'], $featuredYears, true)) {
+                $sections[] = 'Filmes em destaque';
+            }
+            $body = self::synopsisExcerpt((string) ($r['description'] ?? ''));
+            if ($body === '') {
+                $body = 'Novo titulo na RECFLIX';
+                if (!empty($r['year'])) {
+                    $body .= ' (' . (int) $r['year'] . ')';
+                }
+                $body .= '.';
+            }
+            $items[] = [
+                'id' => $id,
+                'type' => $type,
+                'title' => (string) $r['name'],
+                'body' => $body,
+                'image' => self::pushImageUrl((string) ($r['poster'] ?? '')),
+                'link' => '#/title/' . $type . '/' . $id,
+                'sections' => $sections,
+            ];
+        }
+        return $items;
+    }
+
+    /**
+     * Notifica todos os dispositivos quando um titulo e adicionado.
+     * Envia no maximo cinco pushes por dispositivo, um para cada um dos cinco
+     * ultimos conteudos, com capa, titulo e sinopse reduzida.
+     * Chamado apos importacoes e cadastro manual no admin.
      */
     public static function notifyNewArrivals(): array
     {
         if (!self::enabled() || !self::configured()) {
             return ['sent' => 0, 'failed' => 0, 'skipped' => true, 'total' => 0];
         }
-        $titles = self::latestTitles(5);
-        if (!$titles) {
+        $items = self::latestPushItems(5);
+        if (!$items) {
             return ['sent' => 0, 'failed' => 0, 'skipped' => true, 'total' => 0];
         }
-        $names = array_column($titles, 'name');
-        $body = 'Novos titulos: ' . implode(', ', $names) . '.';
-        if (mb_strlen($body) > 180) {
-            $body = mb_substr($body, 0, 177) . '...';
+        $sent = 0;
+        $failed = 0;
+        $errors = [];
+        foreach ($items as $item) {
+            $res = self::sendBroadcast($item['title'], $item['body'], $item['link'], $item['image']);
+            $sent += (int) ($res['sent'] ?? 0);
+            $failed += (int) ($res['failed'] ?? 0);
+            foreach ((array) ($res['errors'] ?? []) as $error) {
+                if (count($errors) < 5) {
+                    $errors[] = $error;
+                }
+            }
         }
-        return self::sendBroadcast('Chegando agora na RECFLIX', $body, '#/home');
+        return [
+            'sent' => $sent,
+            'failed' => $failed,
+            'errors' => $errors,
+            'total' => $sent + $failed,
+            'items' => count($items),
+            'titles' => array_column($items, 'title'),
+        ];
     }
 
     private static function sendOne(string $token, string $title, string $body, string $link, string $imageUrl): void
@@ -137,6 +277,9 @@ class FcmPush
                     'title' => $title,
                     'body' => $body,
                     'link' => $link,
+                    // O app monta a propria notificacao, entao a capa tambem
+                    // precisa viajar nos dados para virar BigPictureStyle.
+                    'image' => $imageUrl,
                 ], static fn ($v) => $v !== ''),
             ],
         ];

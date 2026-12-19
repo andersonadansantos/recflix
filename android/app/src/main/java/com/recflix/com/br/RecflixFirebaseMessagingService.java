@@ -5,7 +5,11 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.webkit.CookieManager;
 
@@ -16,6 +20,7 @@ import com.google.firebase.messaging.RemoteMessage;
 
 import org.json.JSONObject;
 
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -95,10 +100,10 @@ public class RecflixFirebaseMessagingService extends FirebaseMessagingService {
         if (remoteMessage.getData().containsKey("body")) {
             body = remoteMessage.getData().get("body");
         }
-        showNotification(title, body, remoteMessage.getData().get("link"));
+        showNotification(title, body, remoteMessage.getData().get("link"), remoteMessage.getData().get("image"));
     }
 
-    private void showNotification(String title, String body, String link) {
+    private void showNotification(String title, String body, String link, String imageUrl) {
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
@@ -118,15 +123,55 @@ public class RecflixFirebaseMessagingService extends FirebaseMessagingService {
                 this, requestCode, intent,
                 PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
 
+        if (imageUrl == null || imageUrl.trim().isEmpty()) {
+            notifyNow(manager, requestCode, title, body, pendingIntent, null);
+            return;
+        }
+
+        // A capa vem de uma URL publica: baixa em segundo plano e so publica a
+        // notificacao quando a imagem estiver pronta (ou se falhar).
+        final String url = imageUrl.trim();
+        new Thread(() -> {
+            Bitmap bitmap = null;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setDoInput(true);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+                try (InputStream in = conn.getInputStream()) {
+                    bitmap = BitmapFactory.decodeStream(in);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Falha ao baixar capa do push: " + url, e);
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }
+            final Bitmap cover = bitmap;
+            new Handler(Looper.getMainLooper()).post(() ->
+                    notifyNow(manager, requestCode, title, body, pendingIntent, cover));
+        }, "recflix-push-cover").start();
+    }
+
+    private void notifyNow(NotificationManager manager, int id, String title, String body,
+                           PendingIntent pendingIntent, Bitmap cover) {
+        if (manager == null) {
+            return;
+        }
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
-
-        if (manager != null) {
-            manager.notify(requestCode, builder.build());
+        if (cover != null) {
+            builder.setLargeIcon(cover)
+                    .setStyle(new NotificationCompat.BigPictureStyle()
+                            .bigPicture(cover)
+                            .bigLargeIcon((Bitmap) null));
         }
+        manager.notify(id, builder.build());
     }
 }
