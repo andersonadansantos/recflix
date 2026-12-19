@@ -1055,7 +1055,8 @@ function handle_admin(string $action, string $method): void
     }
 
     if ($path === 'push/users' && $method === 'GET') {
-        adm_superonly($user);
+        // Envio de push e permitido a qualquer administrador; so a configuracao
+        // da conta de servico continua restrita ao superadministrador.
         $rows = Db::all(
             "SELECT u.id, u.name, u.email,
                     COUNT(t.id) AS devices,
@@ -1070,7 +1071,6 @@ function handle_admin(string $action, string $method): void
     }
 
     if (in_array($path, ['push/send', 'push/send-user'], true) && $method === 'POST') {
-        adm_superonly($user);
         $title = trim((string) Http::input($body, 'title', ''));
         $text = trim((string) Http::input($body, 'body', ''));
         $link = trim((string) Http::input($body, 'link', ''));

@@ -26,7 +26,7 @@ const AdminApp = (() => {
     { id: 'payment', label: 'Config. Pagamento', href: '#/payment', icon: ICONS.settings, superOnly: true },
     { id: 'googleplay', label: 'Google Play Billing', href: '#/googleplay', icon: ICONS.star, superOnly: true },
     { id: 'ads', label: 'Anuncios', href: '#/ads', icon: ICONS.cast, superOnly: true },
-    { id: 'push', label: 'Notificacoes Push', href: '#/push', icon: ICONS.info, superOnly: true },
+    { id: 'push', label: 'Notificacoes Push', href: '#/push', icon: ICONS.info },
     { group: 'Administracao' },
     { id: 'users', label: 'Usuarios', href: '#/users', icon: ICONS.user, superOnly: true },
     { id: 'privacy', label: 'Privacidade', href: '#/privacy', icon: ICONS.info, superOnly: true },
@@ -2221,18 +2221,25 @@ const AdminApp = (() => {
       } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
     });
 
-    const cfgCard = el('div', { class: 'admin-card' });
-    cfgCard.append(
-      el('h2', { text: 'Configuracao do Firebase' }),
-      el('div', { class: 'form-grid' },
-        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Ativar notificacoes push')),
-        el('div', { class: 'field full' }, el('label', { text: 'Project ID do Firebase' }), projectId),
-        el('div', { class: 'field full' }, el('label', { text: 'Conta de servico (JSON)' }), serviceAccount,
-          el('div', { class: 'form-help', text: 'Baixe em Firebase Console > Configuracoes do projeto > Contas de servico. O JSON fica salvo no servidor.' })),
-      ),
-      el('div', { style: 'margin-top:12px' }, saveBtn),
-    );
-    main.appendChild(cfgCard);
+    if (state.user && state.user.role === 'superadmin') {
+      const cfgCard = el('div', { class: 'admin-card' });
+      cfgCard.append(
+        el('h2', { text: 'Configuracao do Firebase' }),
+        el('div', { class: 'form-grid' },
+          el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Ativar notificacoes push')),
+          el('div', { class: 'field full' }, el('label', { text: 'Project ID do Firebase' }), projectId),
+          el('div', { class: 'field full' }, el('label', { text: 'Conta de servico (JSON)' }), serviceAccount,
+            el('div', { class: 'form-help', text: 'Baixe em Firebase Console > Configuracoes do projeto > Contas de servico. O JSON fica salvo no servidor.' })),
+        ),
+        el('div', { style: 'margin-top:12px' }, saveBtn),
+      );
+      main.appendChild(cfgCard);
+    } else {
+      main.appendChild(el('div', { class: 'admin-card' },
+        el('h2', { text: 'Configuracao do Firebase' }),
+        el('p', { class: 'form-help', text: 'Somente o superadministrador pode salvar a conta de servico. Os cards abaixo permitem enviar notificacoes.' }),
+      ));
+    }
 
     const infoCard = el('div', { class: 'admin-card' });
     infoCard.append(
