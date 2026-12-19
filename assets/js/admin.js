@@ -2203,7 +2203,8 @@ const AdminApp = (() => {
 
     const enabled = el('input', { type: 'checkbox', checked: s.fcm_enabled === '1' });
     const projectId = el('input', { class: 'input', value: s.fcm_project_id || '', placeholder: 'recflix-52265' });
-    const serviceAccount = el('textarea', { class: 'textarea', rows: '8', value: '', placeholder: s.fcm_secret_set ? 'Conta de servico ja salva. Cole um novo JSON para substituir.' : 'Cole aqui o JSON da conta de servico do Firebase' });
+    const savedSa = s.fcm_service_account_json || '';
+    const serviceAccount = el('textarea', { class: 'textarea', rows: '8', value: savedSa, placeholder: savedSa ? 'JSON salvo. Edite para substituir.' : 'Cole aqui o JSON da conta de servico do Firebase' });
 
     const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar configuracao FCM' });
     saveBtn.addEventListener('click', async () => {
@@ -2229,7 +2230,9 @@ const AdminApp = (() => {
           el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Ativar notificacoes push')),
           el('div', { class: 'field full' }, el('label', { text: 'Project ID do Firebase' }), projectId),
           el('div', { class: 'field full' }, el('label', { text: 'Conta de servico (JSON)' }), serviceAccount,
-            el('div', { class: 'form-help', text: 'Baixe em Firebase Console > Configuracoes do projeto > Contas de servico. O JSON fica salvo no servidor.' })),
+            el('div', { class: 'form-help', text: savedSa
+              ? 'JSON ja gravado no servidor (' + savedSa.length + ' caracteres). Para trocar, cole um novo JSON e salve; para manter, nao altere este campo.'
+              : 'Baixe em Firebase Console > Configuracoes do projeto > Contas de servico. O JSON fica salvo no servidor.' })),
         ),
         el('div', { style: 'margin-top:12px' }, saveBtn),
       );

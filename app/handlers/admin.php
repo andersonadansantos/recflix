@@ -940,7 +940,13 @@ function handle_admin(string $action, string $method): void
             $fbSecretSet = trim((string) ($out['facebook_app_secret'] ?? '')) !== '';
             $gSecretSet = trim((string) ($out['google_client_secret'] ?? '')) !== '';
             $fcmSecretSet = trim((string) ($out['fcm_service_account_json'] ?? '')) !== '';
-            unset($out['facebook_app_secret'], $out['google_client_secret'], $out['fcm_service_account_json']);
+            // Segredos de Google/Facebook nunca voltam ao navegador. O JSON do
+            // FCM volta apenas ao superadministrador para que o campo do painel
+            // mostre o que ja esta gravado (sem isso parece que nao salvou).
+            unset($out['facebook_app_secret'], $out['google_client_secret']);
+            if (($user['role'] ?? '') !== 'superadmin') {
+                unset($out['fcm_service_account_json']);
+            }
             Http::ok([
                 'settings' => $out,
                 'intervals' => Config::get('intervals'),
