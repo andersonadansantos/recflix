@@ -163,13 +163,16 @@ class FcmPush
 
         $fetch = static function (string $type) use ($limit): array {
             return Db::all(
-                "SELECT id, type, name, description, poster, year
-                   FROM contents
-                  WHERE status = 'active' AND is_adult = 0
-                    AND LOWER(name) NOT LIKE '%[xxx]%'
-                    AND LOWER(name) NOT LIKE '%[adulto]%'
-                    AND type = ?
-                  ORDER BY created_at DESC, id DESC LIMIT $limit",
+                "SELECT c.id, c.type, c.name, c.year,
+                        COALESCE(NULLIF(TRIM(c.description), ''), m.overview) AS description,
+                        COALESCE(NULLIF(c.poster, ''), NULLIF(c.backdrop, '')) AS poster
+                   FROM contents c
+                   LEFT JOIN tmdb_meta m ON m.content_id = c.id
+                  WHERE c.status = 'active' AND c.is_adult = 0
+                    AND LOWER(c.name) NOT LIKE '%[xxx]%'
+                    AND LOWER(c.name) NOT LIKE '%[adulto]%'
+                    AND c.type = ?
+                  ORDER BY c.created_at DESC, c.id DESC LIMIT $limit",
                 [$type]
             );
         };
