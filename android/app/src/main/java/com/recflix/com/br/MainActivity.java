@@ -16,12 +16,14 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.Manifest;
 import android.os.Environment;
 import android.os.Message;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -58,6 +60,9 @@ public class MainActivity extends Activity {
     private OnBackInvokedCallback backCallback;
     private long lastBackPress;
     private boolean mainFrameFailed;
+    private String fcmToken;
+    private String pendingRoute;
+    private long lastTokenSync;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,7 +81,20 @@ public class MainActivity extends Activity {
         registerBackHandling();
 
         findViewById(R.id.retry_button).setOnClickListener(v -> loadSite());
+        consumeRoute(getIntent());
         loadSite();
+        requestNotificationPermission();
+        registerPushToken();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        consumeRoute(intent);
+        if (pendingRoute != null) {
+            applyPendingRoute();
+        }
     }
 
     private void applyWindowInsets(View root) {
@@ -122,6 +140,13 @@ public class MainActivity extends Activity {
         target.setHorizontalScrollBarEnabled(false);
         target.setVerticalScrollBarEnabled(false);
         target.setDownloadListener(this::handleDownload);
+        // A pagina avisa quando o login termina para associar o token FCM ao usuario.
+        target.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void syncPushToken() {
+                runOnUiThread(() -> registerPushToken());
+            }
+        }, "RecflixNative");
     }
 
     private void configureMainClients(WebView target) {
@@ -157,6 +182,10 @@ public class MainActivity extends Activity {
                 progressBar.setVisibility(View.GONE);
                 if (!mainFrameFailed) {
                     hideError();
+                }
+                if (url != null && url.startsWith(BuildConfig.SITE_URL)) {
+                    applyPendingRoute();
+                    syncTokenToWeb();
                 }
             }
 
@@ -388,6 +417,72 @@ public class MainActivity extends Activity {
             Log.e(TAG, "Download failed", e);
             Toast.makeText(this, R.string.error_load, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2001);
+            }
+        }
+    }
+
+    private void registerPushToken() {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        fcmToken = task.getResult();
+                        RecflixFirebaseMessagingService.registerToken(getApplicationContext(), fcmToken);
+                    }
+                });
+    }
+
+    /** Extrai apenas rotas internas (#/...) enviadas pelo clique na notificacao. */
+    private void consumeRoute(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String link = intent.getStringExtra("route");
+        if (link == null || link.isEmpty()) {
+            return;
+        }
+        int index = link.indexOf("#/");
+        if (index >= 0) {
+            pendingRoute = link.substring(index);
+        }
+    }
+
+    private void applyPendingRoute() {
+        if (pendingRoute == null || webView.getUrl() == null) {
+            return;
+        }
+        if (!webView.getUrl().startsWith(BuildConfig.SITE_URL)) {
+            return;
+        }
+        String route = pendingRoute;
+        pendingRoute = null;
+        webView.evaluateJavascript("try{window.location.hash=" + jsString(route) + ";}catch(e){}", null);
+    }
+
+    /** Registra novamente pelo JS da pagina para atualizar usuario/perfil apos o login. */
+    private void syncTokenToWeb() {
+        if (fcmToken == null || System.currentTimeMillis() - lastTokenSync < 30000) {
+            return;
+        }
+        lastTokenSync = System.currentTimeMillis();
+        String js = "try{fetch('/api.php?action=push/register',{method:'POST',credentials:'same-origin',"
+                + "headers:{'Content-Type':'application/json'},body:JSON.stringify({token:"
+                + jsString(fcmToken) + ",platform:'android',app_version:"
+                + jsString(BuildConfig.VERSION_NAME) + "})}).catch(function(){});}catch(e){}";
+        webView.evaluateJavascript(js, null);
+    }
+
+    private static String jsString(String value) {
+        String safe = value == null ? "" : value;
+        return "\"" + safe.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r") + "\"";
     }
 
     private void loadSite() {

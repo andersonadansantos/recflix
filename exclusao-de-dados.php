@@ -20,7 +20,7 @@ $updated = trim((string) ($settings['privacy_updated_at'] ?? '')) ?: '14/12/2026
 <link rel="icon" href="favicon.ico?v=20261218" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261218">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261218">
-<link rel="stylesheet" href="assets/css/app.css?v=20261326">
+<link rel="stylesheet" href="assets/css/app.css?v=20261380">
 <style>
   .doc-page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; color: #e5e5e5; line-height: 1.7; }
   .doc-page h1 { font-size: 32px; margin: 0 0 8px; }
@@ -36,10 +36,11 @@ $updated = trim((string) ($settings['privacy_updated_at'] ?? '')) ?: '14/12/2026
   .doc-nav a { color: #ccc; font-size: 13px; margin-right: 14px; text-decoration: none; }
   .doc-nav a:hover { color: #fff; }
 </style>
+<script src="assets/js/favicon-blink.js?v=20261357"></script>
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">
-  <a class="brand" href="./"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
+  <a class="brand" href="./"><span class="brand-logo"><img src="assets/img/recflix-logo.webp?v=20261357" alt="RECFLIX" width="824" height="156"></span></a>
 </header>
 <main class="doc-page">
   <div class="doc-nav">
@@ -130,6 +131,7 @@ $updated = trim((string) ($settings['privacy_updated_at'] ?? '')) ?: '14/12/2026
   <a href="politica-de-privacidade">Privacidade</a>
   <a href="exclusao-de-dados">Excluir meus dados</a>
   <a href="contato">Contato</a>
+  <span class="footer-dev">Desenvolvidor por: <a href="https://www.agenciawd.com.br" target="_blank" rel="noopener" aria-label="WD Solu&ccedil;&otilde;es Digitais LTDA" title="WD Solu&ccedil;&otilde;es Digitais LTDA"><img src="assets/img/wd-logo.png?v=20261360" alt="WD Solu&ccedil;&otilde;es Digitais LTDA" loading="lazy"></a></span>
 </footer>
 </body>
 </html>

@@ -118,11 +118,17 @@ echo "Planos iniciais OK.\n";
 
 $settings = [
     'ads_enabled' => '1',
+    'ads_provider' => 'hilltopads',
     'adsense_client_id' => '',
     'adsense_auto_code' => '',
     'adsense_banner_code' => '',
+    'adsense_footer_code' => '',
     'adsense_in_article_code' => '',
     'adsterra_banner_code' => '',
+    'adsterra_footer_code' => '',
+    'hilltopads_banner_code' => '',
+    'hilltopads_footer_code' => '',
+    'hilltopads_mobile_banner_code' => '',
     'adsterra_popunder_code' => '',
     'adsterra_social_bar_code' => '',
     'adsterra_native_code' => '',

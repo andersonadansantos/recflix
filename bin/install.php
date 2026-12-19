@@ -91,6 +91,21 @@ $schema = [
   v TEXT NULL
 ) ENGINE=InnoDB",
 
+"CREATE TABLE IF NOT EXISTS push_tokens (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  profile_id INT UNSIGNED NULL,
+  token VARCHAR(512) NOT NULL,
+  platform VARCHAR(20) NOT NULL DEFAULT 'android',
+  app_version VARCHAR(40) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_seen_at DATETIME NULL,
+  UNIQUE KEY uq_token (token(191)),
+  KEY idx_user (user_id),
+  KEY idx_profile (profile_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
 "CREATE TABLE IF NOT EXISTS m3u_lists (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
@@ -506,11 +521,17 @@ $defaults = [
 ];
 $defaults += [
     'ads_enabled' => '1',
+    'ads_provider' => 'hilltopads',
     'adsense_client_id' => '',
     'adsense_auto_code' => '',
     'adsense_banner_code' => '',
+    'adsense_footer_code' => '',
     'adsense_in_article_code' => '',
     'adsterra_banner_code' => '',
+    'adsterra_footer_code' => '',
+    'hilltopads_banner_code' => '',
+    'hilltopads_footer_code' => '',
+    'hilltopads_mobile_banner_code' => '',
     'adsterra_popunder_code' => '',
     'adsterra_social_bar_code' => '',
     'adsterra_native_code' => '',
@@ -542,6 +563,9 @@ $defaults += [
     'gp_service_account_json' => '',
     'gp_rtdn_topic' => '',
     'gp_status' => 'not_configured',
+    'fcm_project_id' => 'recflix-52265',
+    'fcm_service_account_json' => '',
+    'fcm_enabled' => '0',
 ];
 $ins = $pdo->prepare('INSERT IGNORE INTO settings (k, v) VALUES (?,?)');
 foreach ($defaults as $k => $v) {

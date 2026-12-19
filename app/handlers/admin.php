@@ -610,6 +610,11 @@ function handle_admin(string $action, string $method): void
         $data['dedupe_key'] = md5($type . '|manual|' . M3U::normalize($name) . '|' . bin2hex(random_bytes(4)));
         $data['source_list_id'] = null;
         $newId = Db::insert('contents', $data);
+        try {
+            FcmPush::notifyNewArrivals();
+        } catch (Throwable $e) {
+            // O conteudo ja foi salvo; falha de push nao pode invalida-lo.
+        }
         Http::ok(['id' => $newId, 'message' => 'Conteudo criado.']);
         return;
     }
@@ -934,7 +939,8 @@ function handle_admin(string $action, string $method): void
             // O App Secret nunca volta para o navegador. So informamos se ja existe.
             $fbSecretSet = trim((string) ($out['facebook_app_secret'] ?? '')) !== '';
             $gSecretSet = trim((string) ($out['google_client_secret'] ?? '')) !== '';
-            unset($out['facebook_app_secret'], $out['google_client_secret']);
+            $fcmSecretSet = trim((string) ($out['fcm_service_account_json'] ?? '')) !== '';
+            unset($out['facebook_app_secret'], $out['google_client_secret'], $out['fcm_service_account_json']);
             Http::ok([
                 'settings' => $out,
                 'intervals' => Config::get('intervals'),
@@ -942,18 +948,41 @@ function handle_admin(string $action, string $method): void
                 'facebook_redirect_uri' => FacebookAuth::redirectUri(),
                 'facebook_secret_set' => $fbSecretSet,
                 'google_secret_set' => $gSecretSet,
+                'fcm_secret_set' => $fcmSecretSet,
             ]);
             return;
         }
         adm_superonly($user);
+
+        // Valida o FCM antes de gravar: uma configuracao invalida nao pode
+        // deixar o painel parcialmente salvo (enabled sem service account).
+        $incomingSa = array_key_exists('fcm_service_account_json', $body)
+            ? trim((string) $body['fcm_service_account_json'])
+            : null;
+        $savedSa = trim((string) Db::val('SELECT v FROM settings WHERE k = ?', ['fcm_service_account_json']));
+        $saJson = ($incomingSa !== null && $incomingSa !== '') ? $incomingSa : $savedSa;
+        $sa = $saJson !== '' ? json_decode($saJson, true) : null;
+        $saValid = is_array($sa) && !empty($sa['client_email']) && !empty($sa['private_key']);
+        if ($incomingSa !== null && $incomingSa !== '' && !$saValid) {
+            Http::fail('JSON da conta de servico do Firebase invalido.', 422, 'validation');
+        }
+        $enableRequested = array_key_exists('fcm_enabled', $body)
+            ? (!empty($body['fcm_enabled']) && $body['fcm_enabled'] !== '0')
+            : FcmPush::enabled();
+        if ($enableRequested && !$saValid) {
+            Http::fail('Informe o JSON da conta de servico do Firebase antes de ativar as notificacoes.', 422, 'validation');
+        }
+
         $allowed = [
             'site_name', 'kids_max_age', 'auto_sync_enabled', 'default_interval_hours',
-            'ads_enabled', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_in_article_code',
-            'adsterra_banner_code', 'adsterra_popunder_code', 'adsterra_social_bar_code', 'adsterra_native_code', 'adsterra_smart_link_url',
+            'ads_enabled', 'ads_provider', 'adsense_client_id', 'adsense_auto_code', 'adsense_banner_code', 'adsense_footer_code', 'adsense_in_article_code',
+            'adsterra_banner_code', 'adsterra_footer_code', 'adsterra_popunder_code', 'adsterra_social_bar_code', 'adsterra_native_code', 'adsterra_smart_link_url',
+            'hilltopads_banner_code', 'hilltopads_footer_code', 'hilltopads_mobile_banner_code',
             'ad_video_url', 'ad_image_url', 'ad_click_url', 'ad_skip_seconds',
             'google_login_enabled', 'google_client_id', 'google_client_secret',
             'facebook_login_enabled', 'facebook_app_id', 'facebook_app_secret',
             'trakt_enabled', 'trakt_client_id', 'trakt_cache_minutes',
+            'fcm_enabled', 'fcm_project_id', 'fcm_service_account_json',
         ];
         foreach ($allowed as $key) {
             if (array_key_exists($key, $body)) {
@@ -973,13 +1002,16 @@ function handle_admin(string $action, string $method): void
                 if ($key === 'google_client_secret' && trim($value) === '') {
                     continue;
                 }
+                if ($key === 'fcm_service_account_json' && trim($value) === '') {
+                    continue;
+                }
                 if ($key === 'trakt_client_id' && $value !== '' && !preg_match('/^[A-Za-z0-9_-]{10,80}$/', $value)) {
                     Http::fail('O Client ID da Trakt deve ter apenas letras, numeros, hifen e sublinhado.', 422, 'validation');
                 }
                                 if ($key === 'trakt_cache_minutes') {
                     $value = (string) max(5, min(1440, (int) $value));
                 }
-                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled', 'trakt_enabled'], true)) {
+                if (in_array($key, ['auto_sync_enabled', 'ads_enabled', 'google_login_enabled', 'facebook_login_enabled', 'trakt_enabled', 'fcm_enabled'], true)) {
                     $value = !empty($body[$key]) && $body[$key] !== '0' ? '1' : '0';
                 }
                 if ($key === 'ad_skip_seconds') {
@@ -995,14 +1027,78 @@ function handle_admin(string $action, string $method): void
                 if ($key === 'adsense_client_id' && $value !== '' && !preg_match('/^ca-pub-\d{10,20}$/i', $value)) {
                     Http::fail('O ID do AdSense deve ter o formato ca-pub-0000000000000000.', 422, 'validation');
                 }
+                if ($key === 'ads_provider' && $value !== '' && !in_array($value, ['adsterra', 'adsense', 'hilltopads'], true)) {
+                    Http::fail('Plataforma de anuncios invalida.', 422, 'validation');
+                }
                 $maxLen = 255;
-                if (str_ends_with($key, '_code')) {
+                if (str_ends_with($key, '_code') || $key === 'fcm_service_account_json') {
                     $maxLen = 65535;
                 }
                 Db::q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, mb_substr($value, 0, $maxLen)]);
             }
         }
         Http::ok(['message' => 'Configuracoes salvas.']);
+        return;
+    }
+
+    // ---------------- Push notifications (FCM) ----------------
+    if ($path === 'push/tokens' && $method === 'GET') {
+        $count = (int) Db::val('SELECT COUNT(*) FROM push_tokens');
+        $recent = Db::all('SELECT id, user_id, profile_id, platform, app_version, created_at, last_seen_at FROM push_tokens ORDER BY id DESC LIMIT 20');
+        Http::ok([
+            'count' => $count,
+            'tokens' => $recent,
+            'configured' => FcmPush::configured(),
+            'enabled' => FcmPush::enabled(),
+        ]);
+        return;
+    }
+
+    if ($path === 'push/users' && $method === 'GET') {
+        adm_superonly($user);
+        $rows = Db::all(
+            "SELECT u.id, u.name, u.email,
+                    COUNT(t.id) AS devices,
+                    MAX(t.last_seen_at) AS last_seen_at
+             FROM users u
+             JOIN push_tokens t ON t.user_id = u.id
+             GROUP BY u.id, u.name, u.email
+             ORDER BY u.name ASC, u.id ASC"
+        );
+        Http::ok($rows);
+        return;
+    }
+
+    if (in_array($path, ['push/send', 'push/send-user'], true) && $method === 'POST') {
+        adm_superonly($user);
+        $title = trim((string) Http::input($body, 'title', ''));
+        $text = trim((string) Http::input($body, 'body', ''));
+        $link = trim((string) Http::input($body, 'link', ''));
+        $image = trim((string) Http::input($body, 'image', ''));
+        $userId = (int) Http::input($body, 'user_id', 0);
+        if ($title === '' || $text === '') {
+            Http::fail('Titulo e texto sao obrigatorios.', 422, 'validation');
+        }
+        // Link pode ser uma URL ou uma rota interna do app (#/home, #/movies, ...).
+        if ($link !== '' && !preg_match('~^(?:https?://|#/)~i', $link)) {
+            Http::fail('Link invalido.', 422, 'validation');
+        }
+        if ($image !== '' && !preg_match('~^https?://~i', $image)) {
+            Http::fail('Imagem invalida.', 422, 'validation');
+        }
+        try {
+            if ($path === 'push/send-user') {
+                if ($userId <= 0) {
+                    Http::fail('Selecione um usuario.', 422, 'validation');
+                }
+                $result = FcmPush::sendToUser($userId, $title, $text, $link, $image);
+            } else {
+                $result = FcmPush::sendBroadcast($title, $text, $link, $image);
+            }
+        } catch (Throwable $e) {
+            Http::fail($e->getMessage(), 502, 'fcm');
+        }
+        Http::ok(array_merge(['message' => 'Notificacao enviada.'], $result));
         return;
     }
 

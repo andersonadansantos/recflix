@@ -88,6 +88,7 @@ const Player = (() => {
     const castBtn = el('button', { class: 'ctrl cast-btn', type: 'button', 'aria-label': 'Transmitir para TV (Chromecast)', title: 'Transmitir para TV (Chromecast)', html: ICONS.cast });
     const fsBtn = el('button', { class: 'ctrl', type: 'button', 'aria-label': 'Tela cheia', html: ICONS.fullscreen });
     const settingsPanel = el('div', { class: 'psettings', role: 'menu' });
+    const endScreen = el('div', { class: 'player-end hidden' });
 
     const row = el('div', { class: 'controls-row' }, playBtn);
     if (isLive && opts.queue && opts.queue.length > 1) row.append(prevBtn, nextBtn);
@@ -96,16 +97,32 @@ const Player = (() => {
     row.append(el('div', { class: 'ctrl-spacer' }), castBtn, settingsBtn, fsBtn);
 
     const controls = el('div', { class: 'player-controls' }, timeline, row);
-    root.append(controls, settingsPanel);
+    root.append(controls, settingsPanel, endScreen);
 
     st = {
       data, video, hls: null, isLive, opts,
-      ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, prevBtn, nextBtn, liveBadge },
+      ui: { top, controls, overlayCenter, bigPlay, playBtn, muteBtn, volume, timeEl, timeline, buffer, played, knob, settingsPanel, settingsBtn, fsBtn, castBtn, prevBtn, nextBtn, liveBadge, endScreen },
       hideTimer: null, saveTimer: null, lastSaved: 0, nextTimer: null, countdownTimer: null,
       seeking: false, source: data.url, sources: (Array.isArray(data.sources) && data.sources.length ? data.sources : [data.url]), sourceIndex: 0, fatalShown: false,
       hasAd: !!(data.ads && data.ads.enabled && (data.ads.video_url || data.ads.image_url)), adShown: false, castSession: null,
-      banner: (data.ads && data.ads.enabled && (data.ads.adsterra_banner_code || ADSTERRA_BANNER_FALLBACK))
-        ? { code: data.ads.adsterra_banner_code || ADSTERRA_BANNER_FALLBACK, timer: null, closeTimer: null, retryTimer: null, elapsed: 0, adBox: null }
+      banner: (data.ads && data.ads.enabled && (function() {
+        const isAndroidChrome = /Android/i.test(navigator.userAgent || '') && /Chrome/i.test(navigator.userAgent || '') && !/Edge|OPR|SamsungBrowser/i.test(navigator.userAgent || '');
+        const provider = String(data.ads.provider || 'hilltopads');
+        let code = '';
+        if (isAndroidChrome && provider === 'adsterra') code = data.ads.adsense_banner_code || '';
+        else if (provider === 'adsense') code = data.ads.adsense_banner_code || '';
+        else if (provider === 'hilltopads') code = data.ads.hilltopads_banner_code || '';
+        else code = data.ads.adsterra_banner_code || (provider === 'adsterra' ? ADSTERRA_BANNER_FALLBACK : '');
+        return !!code;
+      })())
+        ? { code: (function() {
+            const isAndroidChrome = /Android/i.test(navigator.userAgent || '') && /Chrome/i.test(navigator.userAgent || '') && !/Edge|OPR|SamsungBrowser/i.test(navigator.userAgent || '');
+            const provider = String(data.ads.provider || 'hilltopads');
+            if (isAndroidChrome && provider === 'adsterra') return data.ads.adsense_banner_code || '';
+            if (provider === 'adsense') return data.ads.adsense_banner_code || '';
+            if (provider === 'hilltopads') return data.ads.hilltopads_banner_code || '';
+            return data.ads.adsterra_banner_code || ADSTERRA_BANNER_FALLBACK;
+          })(), timer: null, closeTimer: null, retryTimer: null, elapsed: 0, adBox: null }
         : null,
     };
 
@@ -130,8 +147,8 @@ const Player = (() => {
   /* ---------- Banner do Adsterra dentro do player (a cada 30 min ativos) ---------- */
   const BANNER_INTERVAL_MS = 30 * 60 * 1000;
   const BANNER_CLOSE_DELAY_MS = 5000;
-  const BANNER_RETRY_MS = 3500;
-  const BANNER_MAX_TRIES = 4;
+  const BANNER_RETRY_MS = 4000;
+  const BANNER_MAX_TRIES = 6;
 
   /** Primeira exibicao ao abrir o player; depois repete a cada 30 min de video rodando. */
   function startBannerSchedule() {
@@ -157,14 +174,19 @@ const Player = (() => {
   function bannerHasAd(container) {
     if (!container) return false;
     const frame = container.querySelector('iframe');
-    if (!frame) return false;
-    try {
-      const doc = frame.contentDocument;
-      if (!doc) return true;
-      return !!(doc.querySelector('img, a, iframe, ins') || (doc.body && doc.body.textContent.trim()));
-    } catch (e) {
-      return true;
+    if (frame) {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return true;
+        return !!(doc.querySelector('img, a, iframe, ins') || (doc.body && doc.body.textContent.trim()));
+      } catch (e) {
+        return true;
+      }
     }
+    // AdSense: considera carregado quando o <ins> foi renderizado.
+    const ins = container.querySelector('ins.adsbygoogle');
+    if (ins) return true;
+    return false;
   }
 
   function showBanner() {
@@ -205,15 +227,24 @@ const Player = (() => {
   /** Insere o codigo do banner e executa os scripts dentro do proprio bloco. */
   function injectBanner(container, code) {
     if (!container || !code) return;
+    code = String(code || '');
     const tmp = document.createElement('div');
     tmp.innerHTML = code;
     const scripts = Array.from(tmp.querySelectorAll('script'));
     scripts.forEach((s) => s.remove());
+    // Extrai o atOptions inline e define window.atOptions ANTES de injetar os scripts externos.
+    scripts.forEach((s) => {
+      const txt = s.textContent || '';
+      const m = txt.match(/atOptions\s*=\s*(\{[\s\S]*?\})\s*;?/);
+      if (m) {
+        try { window.atOptions = (new Function('return ' + m[1]))(); } catch (e) { /* ignora */ }
+      }
+    });
     container.insertAdjacentHTML('beforeend', tmp.innerHTML);
     scripts.forEach((old) => {
       const s = document.createElement('script');
       Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
-      s.text = old.text || '';
+      s.text = (old.text || '').replace(/\batOptions\b/g, 'window.atOptions');
       // Preserva a ordem de execucao (atOptions antes do script externo),
       // mesmo injetado dinamicamente (importante em WebView/Android).
       s.async = false;
@@ -354,6 +385,7 @@ const Player = (() => {
     st.ui.playBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
     st.ui.playBtn.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
     st.ui.overlayCenter.style.display = playing ? 'none' : 'grid';
+    if (playing && st.ui.endScreen) st.ui.endScreen.classList.add('hidden');
   }
 
   function attachEvents(data, isLive) {
@@ -464,7 +496,18 @@ const Player = (() => {
       if (e.target === video) togglePlay();
     });
     video.addEventListener('dblclick', toggleFullscreen);
-    document.addEventListener('fullscreenchange', updateFullscreenIcon);
+    video.addEventListener('webkitbeginfullscreen', () => {
+      if (!st) return;
+      st.nativeVideoFs = true;
+      syncFullscreenUi();
+    });
+    video.addEventListener('webkitendfullscreen', () => {
+      if (!st) return;
+      st.nativeVideoFs = false;
+      syncFullscreenUi();
+    });
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   }
 
   function channelStep(direction) {
@@ -671,13 +714,53 @@ const Player = (() => {
     st.countdownTimer = null;
   }
 
+  function showEndPrompt() {
+    if (!st) return;
+    const ui = st.ui;
+    clearNext();
+    ui.overlayCenter.style.display = 'none';
+    ui.endScreen.innerHTML = '';
+    const replay = el('button', {
+      class: 'btn btn-ghost btn-sm', type: 'button', html: `${ICONS.play}<span>Assistir novamente</span>`,
+      onclick: () => {
+        if (!st) return;
+        try {
+          st.video.currentTime = 0;
+          st.video.play().catch(() => {});
+        } catch (e) { /* ignora */ }
+      },
+    });
+    const rateItem = {
+      id: st.data.content_id,
+      likes_count: st.data.likes_count,
+      dislikes_count: st.data.dislikes_count,
+      my_vote: st.data.my_vote,
+    };
+    const control = createVoteControl(rateItem, {
+      onChange: (updated) => {
+        if (!st) return;
+        st.data.likes_count = updated.likes_count;
+        st.data.dislikes_count = updated.dislikes_count;
+        st.data.my_vote = updated.my_vote;
+      },
+    });
+    const card = el('div', { class: 'player-end-card' },
+      el('h3', { text: 'Você gostou?' }),
+      st.data.name ? el('p', { class: 'player-end-title', text: st.data.name }) : null,
+      control.node,
+      el('div', { class: 'player-end-actions' }, replay),
+    );
+    ui.endScreen.appendChild(card);
+    ui.endScreen.classList.remove('hidden');
+    showControls();
+  }
+
   function handleEnded() {
     if (!st) return;
     if (st.data.next_episode_id && st.data.autoplay) {
       open(st.data.content_id, st.data.next_episode_id, st.opts);
     } else {
-      showControls();
-      st.ui.overlayCenter.style.display = 'grid';
+      showEndPrompt();
     }
   }
 
@@ -735,17 +818,102 @@ const Player = (() => {
     if (open) panel.classList.add('open');
   }
 
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      (root.requestFullscreen || root.webkitRequestFullscreen || (() => {})).call(root);
-    } else {
-      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+  function nativeFsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function isFullscreen() {
+    return !!(nativeFsElement() || root.classList.contains('pseudo-fs') || (st && st.nativeVideoFs));
+  }
+
+  function lockLandscape() {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        const p = screen.orientation.lock('landscape');
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) { /* navegador sem suporte */ }
+  }
+
+  function syncFullscreenUi() {
+    if (!st) return;
+    const active = isFullscreen();
+    root.classList.toggle('fs-active', active);
+    document.documentElement.classList.toggle('player-fs', active);
+    st.ui.fsBtn.innerHTML = active ? ICONS.exitFullscreen : ICONS.fullscreen;
+    st.ui.fsBtn.setAttribute('aria-label', active ? 'Sair da tela cheia' : 'Tela cheia');
+    if (!active) {
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+      } catch (e) { /* navegador sem suporte */ }
     }
   }
 
-  function updateFullscreenIcon() {
+  function onFullscreenChange() {
     if (!st) return;
-    st.ui.fsBtn.innerHTML = document.fullscreenElement ? ICONS.exitFullscreen : ICONS.fullscreen;
+    if (isFullscreen()) lockLandscape();
+    syncFullscreenUi();
+  }
+
+  function enterFallbackFullscreen() {
+    if (!st) return;
+    const video = st.video;
+    // iPhone/iPad sem tela cheia para elementos: usa o modo tela cheia nativo do video.
+    if (typeof video.webkitEnterFullscreen === 'function') {
+      try {
+        video.webkitEnterFullscreen();
+        return;
+      } catch (e) { /* tenta o modo CSS abaixo */ }
+    }
+    root.classList.add('pseudo-fs');
+    lockLandscape();
+    syncFullscreenUi();
+  }
+
+  function exitFullscreen() {
+    if (!st) return;
+    if (st.nativeVideoFs) {
+      try {
+        if (typeof st.video.webkitExitFullscreen === 'function') st.video.webkitExitFullscreen();
+      } catch (e) { /* ignora */ }
+      st.nativeVideoFs = false;
+    }
+    root.classList.remove('pseudo-fs');
+    if (nativeFsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+      try {
+        const res = exit && exit.call(document);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch (e) { /* ignora */ }
+    }
+    syncFullscreenUi();
+  }
+
+  function toggleFullscreen() {
+    if (!st) return;
+    if (isFullscreen()) {
+      exitFullscreen();
+      return;
+    }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request) {
+      enterFallbackFullscreen();
+      return;
+    }
+    try {
+      const res = request.call(root, { navigationUI: 'hide' });
+      if (res && typeof res.then === 'function') {
+        res.then(() => {
+          lockLandscape();
+          syncFullscreenUi();
+        }).catch(enterFallbackFullscreen);
+      } else {
+        lockLandscape();
+        syncFullscreenUi();
+      }
+    } catch (e) {
+      enterFallbackFullscreen();
+    }
   }
 
   function startProgressSaver() {
@@ -831,7 +999,8 @@ const Player = (() => {
       case 'f':
         toggleFullscreen(); break;
       case 'Escape':
-        if (!document.fullscreenElement) close(); break;
+        if (isFullscreen()) exitFullscreen();
+        else close(); break;
       case 'n':
         if (!st.isLive && st.data.next_episode_id) open(st.data.content_id, st.data.next_episode_id, st.opts);
         break;
@@ -890,15 +1059,31 @@ const Player = (() => {
     }
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('click', closeSettingsOnOutside);
-    document.removeEventListener('fullscreenchange', updateFullscreenIcon);
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
+    document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+    root.classList.remove('pseudo-fs', 'fs-active');
+    document.documentElement.classList.remove('player-fs');
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+    } catch (e) { /* ignora */ }
+    if (st.nativeVideoFs) {
+      try {
+        if (typeof st.video.webkitExitFullscreen === 'function') st.video.webkitExitFullscreen();
+      } catch (e) { /* ignora */ }
+      st.nativeVideoFs = false;
+    }
     if (st.castSession) { try { st.castSession.endSession(true); } catch (e) { /* ignore */ } }
     try { st.video.pause(); } catch (e) { /* ignore */ }
     if (st.hls) { try { st.hls.destroy(); } catch (e) { /* ignore */ } }
     try { st.video.removeAttribute('src'); st.video.load(); } catch (e) { /* ignore */ }
     st = null;
     root.innerHTML = '';
-    if (document.fullscreenElement) {
-      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+    if (nativeFsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+      try {
+        const res = exit && exit.call(document);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch (e) { /* ignora */ }
     }
     root.classList.add('hidden');
     root.setAttribute('aria-hidden', 'true');

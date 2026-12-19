@@ -11,6 +11,7 @@ header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/app/handlers/auth.php';
 require_once __DIR__ . '/app/handlers/catalog.php';
 require_once __DIR__ . '/app/handlers/admin.php';
+require_once __DIR__ . '/app/FcmPush.php';
 
 $action = isset($_GET['action']) ? (string) $_GET['action'] : '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -20,7 +21,7 @@ if ($action === '' || !preg_match('#^[a-z0-9_/:-]+$#', $action)) {
 }
 
 // CSRF obrigatorio para POST, exceto rotas publicas de autenticacao.
-$csrfExempt = ['auth/login', 'auth/register', 'auth/forgot', 'auth/reset', 'auth/facebook/token', 'auth/request-deletion', 'auth/confirm-deletion', 'webhook/mercadopago', 'webhook/googleplay'];
+$csrfExempt = ['auth/login', 'auth/register', 'auth/forgot', 'auth/reset', 'auth/facebook/token', 'auth/request-deletion', 'auth/confirm-deletion', 'webhook/mercadopago', 'webhook/googleplay', 'push/register'];
 if ($method === 'POST' && !in_array($action, $csrfExempt, true)) {
     Http::checkCsrf();
 }

@@ -52,6 +52,7 @@ const App = (() => {
     lastEpisodeKey: null,
     plan: null,
     isPaid: false,
+    showAds: true,
     pendingPlan: null,
     pendingAction: null,
     turnstileSiteKey: '0x4AAAAAAGrN45WED5EHQxEK',
@@ -75,6 +76,7 @@ const App = (() => {
     State.maxProfiles = s.max_profiles || 5;
     State.plan = s.plan || null;
     State.isPaid = !!s.is_paid;
+    State.showAds = s.show_ads !== false;
     State.pendingPlan = s.pending_plan || null;
     State.turnstileSiteKey = s.turnstile_site_key || State.turnstileSiteKey;
     State.turnstileRequired = s.turnstile_required !== false;
@@ -84,6 +86,16 @@ const App = (() => {
     State.facebookAppId = s.facebook_app_id || '';
     API.setCsrf(State.csrf);
     document.title = `${State.siteName} — Filmes, séries e TV ao vivo`;
+    syncFooterAd();
+  }
+
+  /** App Android: avisa o nativo para reassociar o token FCM ao usuario logado. */
+  function syncNativePushToken() {
+    try {
+      if (window.RecflixNative && typeof window.RecflixNative.syncPushToken === 'function') {
+        window.RecflixNative.syncPushToken();
+      }
+    } catch (e) { /* navegador sem ponte nativa */ }
   }
 
   async function refreshSession() {
@@ -112,9 +124,10 @@ const App = (() => {
   }
 
   /* ================= Boot e rotas ================= */
-  const BRAND_SRC = 'assets/img/recflix.webp';
+  const BRAND_SRC = 'assets/img/recflix-logo.webp?v=20261357';
   function brandLogo() {
-    return el('img', { class: 'brand-logo', src: BRAND_SRC, alt: 'RECFLIX', width: '824', height: '156', decoding: 'async' });
+    return el('span', { class: 'brand-logo' },
+      el('img', { src: BRAND_SRC, alt: 'RECFLIX', width: '824', height: '156', decoding: 'async' }));
   }
 
   async function boot() {
@@ -166,6 +179,16 @@ const App = (() => {
   }
 
   /* ================= Anuncios (Google AdSense) ================= */
+  // Workaround: Adsterra nao serve anuncios para Android Chrome por User-Agent.
+  // Sobrescreve navigator.userAgent para enganar o script do Adsterra.
+  try {
+    if (/Android/i.test(navigator.userAgent) && /Chrome/i.test(navigator.userAgent)) {
+      const ua = navigator.userAgent.replace(/Android[^)]*\)/, 'iPhone; CPU iPhone OS 17_0 like Mac OS X)');
+      Object.defineProperty(navigator, 'userAgent', { get: () => ua, configurable: true });
+      Object.defineProperty(navigator, 'platform', { get: () => 'iPhone', configurable: true });
+      Object.defineProperty(navigator, 'vendor', { get: () => 'Apple Computer, Inc.', configurable: true });
+    }
+  } catch (e) { /* ignora */ }
   async function loadAds() {
     try {
       const cfg = await API.get('ads/config');
@@ -174,7 +197,191 @@ const App = (() => {
       State.adsConfig = null;
     }
     State.ads = State.adsConfig;
+    syncFooterAd();
   }
+
+  /* ================= Banner horizontal do rodape ================= */
+  const FOOTER_AD_ID = 'footer-ad';
+  let footerAdInjected = false;
+  let footerAdBlocked = false;
+  let footerAdCurrentCode = '';
+
+  function isAndroidChrome() {
+    const ua = navigator.userAgent || '';
+    return /Android/i.test(ua) && /Chrome/i.test(ua) && !/Edge|OPR|SamsungBrowser/i.test(ua);
+  }
+
+  function isMobileOrTablet() {
+    return (window.innerWidth || document.documentElement.clientWidth || 0) <= 1024;
+  }
+
+  function footerAdCode(ignoreBlocked) {
+    const cfg = State.adsConfig;
+    if (!cfg || !cfg.enabled || !State.showAds) return '';
+    const provider = String(cfg.provider || 'hilltopads');
+    let code = '';
+    if (isAndroidChrome() && provider === 'adsterra') {
+      code = String(cfg.adsense_footer_code || '').trim();
+    } else if (provider === 'adsense') {
+      code = String(cfg.adsense_footer_code || '').trim();
+    } else if (provider === 'hilltopads') {
+      if (isMobileOrTablet() && String(cfg.hilltopads_mobile_banner_code || '').trim()) {
+        code = String(cfg.hilltopads_mobile_banner_code || '').trim();
+      } else {
+        code = String(cfg.hilltopads_footer_code || '').trim();
+      }
+    } else {
+      code = String(cfg.adsterra_footer_code || '').trim();
+    }
+    if (footerAdBlocked && !ignoreBlocked && footerAdCurrentCode && footerAdCurrentCode === code) return '';
+    return code;
+  }
+
+  /** Confere se o anuncio ja recebeu conteudo (iframe do Adsterra ou ins do AdSense). */
+  function footerAdHasAd(container) {
+    if (!container) return false;
+    const frame = container.querySelector('iframe');
+    if (frame) {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return true;
+        return !!(doc.querySelector('img, a, iframe, ins') || (doc.body && doc.body.textContent.trim()));
+      } catch (e) {
+        return true;
+      }
+    }
+    const ins = container.querySelector('ins.adsbygoogle');
+    if (ins) {
+      // AdSense pode demorar para preencher; mantem o espaco enquanto o <ins> existir.
+      return true;
+    }
+    return false;
+  }
+
+  /** Insere o codigo do banner e executa os scripts dentro do proprio bloco. */
+  function injectFooterAd(container, code) {
+    code = String(code || '');
+    const tmp = document.createElement('div');
+    tmp.innerHTML = code;
+    const scripts = Array.from(tmp.querySelectorAll('script'));
+    scripts.forEach((s) => s.remove());
+    // Extrai o atOptions inline e define window.atOptions ANTES de injetar os scripts externos.
+    scripts.forEach((s) => {
+      const txt = s.textContent || '';
+      const m = txt.match(/atOptions\s*=\s*(\{[\s\S]*?\})\s*;?/);
+      if (m) {
+        try { window.atOptions = (new Function('return ' + m[1]))(); } catch (e) { /* ignora */ }
+      }
+    });
+    container.insertAdjacentHTML('beforeend', tmp.innerHTML);
+    scripts.forEach((old) => {
+      const s = document.createElement('script');
+      Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
+      s.text = (old.text || '').replace(/\batOptions\b/g, 'window.atOptions');
+      s.async = false;
+      container.appendChild(s);
+    });
+  }
+
+  /** Reduz o banner se ele for mais largo que a tela (ex.: banner 468px no celular). */
+  function fitFooterAd() {
+    const slot = document.getElementById(FOOTER_AD_ID);
+    if (!slot) return;
+    const box = slot.querySelector('.footer-ad-box');
+    if (!box) return;
+    box.style.transform = '';
+    box.style.marginBottom = '';
+    const avail = Math.min(window.innerWidth - 16, slot.clientWidth - 8);
+    const content = box.querySelector('.footer-ad-body');
+    if (!content) return;
+    const width = content.scrollWidth;
+    if (width > avail && avail > 0) {
+      const scale = avail / width;
+      box.style.transform = `scale(${scale})`;
+      box.style.transformOrigin = 'bottom center';
+      box.style.marginBottom = `-${Math.ceil(content.scrollHeight * (1 - scale))}px`;
+    }
+  }
+
+  function syncFooterAd() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const intendedCode = footerAdCode(true);
+    // Se o codigo mudou (ex.: troca de plataforma), limpa o bloqueio anterior.
+    if (footerAdCurrentCode && footerAdCurrentCode !== intendedCode) {
+      footerAdBlocked = false;
+    }
+    const code = footerAdCode();
+    let slot = document.getElementById(FOOTER_AD_ID);
+    if (!code) {
+      if (slot) slot.remove();
+      document.body.classList.remove('has-footer-ad');
+      footerAdInjected = false;
+      footerAdCurrentCode = '';
+      return;
+    }
+    document.body.classList.add('has-footer-ad');
+    // Se o codigo mudou, remove o slot antigo e reinjeta.
+    if (slot && footerAdCurrentCode && footerAdCurrentCode !== code) {
+      slot.remove();
+      slot = null;
+      footerAdInjected = false;
+      footerAdCurrentCode = '';
+    }
+    if (slot && footerAdInjected) return;
+    if (!slot) {
+      const body = el('div', { class: 'footer-ad-body' });
+      const closeBtn = el('button', { class: 'footer-ad-close', type: 'button', 'aria-label': 'Fechar anuncio', html: '&times;' });
+      slot = el('div', { class: 'footer-ad', id: FOOTER_AD_ID, 'aria-label': 'Publicidade' },
+        el('div', { class: 'footer-ad-box' },
+          el('span', { class: 'footer-ad-label', text: 'Publicidade' }), body, closeBtn));
+      document.body.appendChild(slot);
+      closeBtn.addEventListener('click', () => {
+        footerAdBlocked = true;
+        footerAdCurrentCode = '';
+        if (slot && slot.isConnected) slot.remove();
+        document.body.classList.remove('has-footer-ad');
+        footerAdInjected = false;
+      });
+    }
+    if (footerAdInjected) return;
+    footerAdInjected = true;
+    footerAdCurrentCode = code;
+    const body = slot.querySelector('.footer-ad-body');
+    const start = () => {
+      if (!document.body.contains(slot) || !footerAdCode()) return;
+      injectFooterAd(body, code);
+      fitFooterAd();
+      setTimeout(fitFooterAd, 1200);
+      // Botao de fechar aparece apos 10 segundos.
+      const closeBtn = slot.querySelector('.footer-ad-close');
+      if (closeBtn) {
+        closeBtn.classList.remove('show');
+        setTimeout(() => { if (slot.isConnected && closeBtn) closeBtn.classList.add('show'); }, 10000);
+      }
+      // Se o anuncio nao carregar (bloqueio ou falha de rede), esconde o espaco.
+      setTimeout(() => {
+        if (!slot.isConnected) return;
+        if (footerAdHasAd(body)) return;
+        // Tenta reinjetar uma vez antes de desistir (redes lentas no Android).
+        if (!footerAdBlocked) {
+          body.replaceChildren();
+          injectFooterAd(body, code);
+        }
+        setTimeout(() => {
+          if (!slot.isConnected) return;
+          if (footerAdHasAd(body)) return;
+          footerAdBlocked = true;
+          footerAdCurrentCode = '';
+          slot.remove();
+          document.body.classList.remove('has-footer-ad');
+          footerAdInjected = false;
+        }, 10000);
+      }, 12000);
+    };
+    // Em celulares Android a injecao atrasada pode nao disparar; injeta imediatamente.
+    setTimeout(start, 0);
+  }
+  window.addEventListener('resize', fitFooterAd);
 
   /** Trata a volta do login com Google (?g=1, ?g_created=1, ?g_error=...). */
   async function handleGoogleReturn() {
@@ -242,7 +449,7 @@ const App = (() => {
     const [path, queryString] = raw.split('?');
     const query = new URLSearchParams(queryString || '');
 
-    const publicPages = ['/', '', '/home', '/movies', '/series', '/live', '/search', '/title', '/plans'];
+    const publicPages = ['/', '', '/home', '/movies', '/series', '/animacao', '/live', '/search', '/title', '/plans'];
     if (!State.user) {
       if (State.resetToken) {
         return renderReset();
@@ -259,6 +466,7 @@ const App = (() => {
     switch (parts[0]) {
       case 'movies': return renderBrowse('movie');
       case 'series': return renderBrowse('series');
+      case 'animacao': return renderBrowse('movie', 'animation');
       case 'live': return renderBrowse('live');
       case 'search': return renderSearch(query.get('q') || '');
       case 'mylist': return renderMyList();
@@ -581,6 +789,7 @@ const App = (() => {
       try {
         await API.post('auth/login', { email: email.value.trim(), password: password.value, turnstile_token: token });
         await refreshSession();
+        syncNativePushToken();
         State.resetToken = null;
         if (State.profile) go('/home'); else renderProfiles();
       } catch (err) {
@@ -989,6 +1198,7 @@ const App = (() => {
           await API.post('auth/register', { name: name.value.trim(), email: email.value.trim(), password: password.value, privacy_accepted: true, privacy_version: '1.0', turnstile_token: token });
         }
         await refreshSession();
+        syncNativePushToken();
         State.resetToken = null;
         dlg.close();
         if (!State.profile) {
@@ -1044,6 +1254,17 @@ const App = (() => {
     return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
+  function highlightNoAds(text) {
+    const frag = document.createDocumentFragment();
+    const parts = String(text || '').split(/(sem an[uú]ncios)/gi);
+    parts.forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) frag.appendChild(el('span', { class: 'no-ads-highlight', text: part.toUpperCase() }));
+      else frag.appendChild(document.createTextNode(part));
+    });
+    return frag;
+  }
+
   async function renderPlans() {
     const page = el('main', { class: 'page', id: 'main' });
     page.appendChild(el('div', { class: 'page-top' },
@@ -1087,8 +1308,8 @@ const App = (() => {
           plan.price > 0 ? el('span', { class: 'amount', text: money(plan.price) }) : el('span', { class: 'amount', text: 'Gratis' }),
           el('span', { class: 'period', text: plan.period_label }),
         ),
-        el('p', { class: 'plan-desc', text: plan.description || '' }),
-        el('ul', { class: 'plan-benefits' }, ...(plan.benefits || []).map((b) => el('li', { text: b }))),
+        el('p', { class: 'plan-desc' }, highlightNoAds(plan.description || '')),
+        el('ul', { class: 'plan-benefits' }, ...(plan.benefits || []).map((b) => el('li', {}, highlightNoAds(b)))),
         el('div', { class: 'plan-actions' }),
       );
       const actions = card.querySelector('.plan-actions');
@@ -1196,6 +1417,7 @@ const App = (() => {
     { id: 'home', label: 'Inicio', href: '#/home' },
     { id: 'movies', label: 'Filmes', href: '#/movies' },
     { id: 'series', label: 'Series', href: '#/series' },
+    { id: 'animation', label: 'Animação', href: '#/animacao' },
     { id: 'live', label: 'Ao vivo', href: '#/live' },
     { id: 'tv', label: 'TV', href: '#', cast: true },
     { id: 'mylist', label: 'Minha lista', href: '#/mylist' },
@@ -1294,6 +1516,7 @@ const App = (() => {
       { id: 'home', label: 'Inicio', href: '#/home', icon: ICONS.home },
       { id: 'movies', label: 'Filmes', href: '#/movies', icon: ICONS.film },
       { id: 'series', label: 'Series', href: '#/series', icon: ICONS.series },
+      { id: 'animation', label: 'Animação', href: '#/animacao', icon: ICONS.star },
       { id: 'live', label: 'Ao vivo', href: '#/live', icon: ICONS.tv },
       { id: 'tv', label: 'TV', href: '#', icon: ICONS.cast, cast: true },
     ];
@@ -1317,6 +1540,7 @@ const App = (() => {
       el('a', { href: 'exclusao-de-dados', text: 'Excluir meus dados' }),
       el('button', { class: 'footer-tv', type: 'button', text: State.tvMode ? 'Sair do modo TV' : 'Modo TV', onclick: () => setTvMode(!State.tvMode) }),
       el('span', { style: 'margin-left:auto', text: 'Use apenas fontes com autorizacao de distribuicao.' }),
+      el('span', { class: 'footer-dev' }, 'Desenvolvidor por: ', el('a', { href: 'https://www.agenciawd.com.br', target: '_blank', rel: 'noopener', 'aria-label': 'WD Soluções Digitais LTDA', title: 'WD Soluções Digitais LTDA' }, el('img', { src: 'assets/img/wd-logo.png?v=20261360', alt: 'WD Soluções Digitais LTDA', loading: 'lazy' }))),
     );
   }
 
@@ -1401,6 +1625,7 @@ const App = (() => {
           item.genre ? el('span', { text: item.genre }) : null,
           item.type === 'series' && item.season_count ? el('span', { text: `${item.season_count} temporada${item.season_count > 1 ? 's' : ''}` }) : null,
           ageBadge(item.age_rating),
+          el('span', { class: 'hero-votes' }, voteStatsNode(item)),
         ),
         el('p', { class: 'hero-desc', text: item.description || (item.genre ? `${item.name} — ${item.genre}.` : 'Disponivel no seu catalogo.') }),
         el('div', { class: 'hero-actions' },
@@ -1430,6 +1655,30 @@ const App = (() => {
         State.heroTimer = heroTimer;
       }
     };
+    const goSlide = (dir) => {
+      if (slides.length < 2) return;
+      index = (index + dir + slides.length) % slides.length;
+      renderSlide();
+      restartHeroTimer();
+    };
+    let touchX = 0;
+    let touchY = 0;
+    hero.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      touchX = t.clientX;
+      touchY = t.clientY;
+    }, { passive: true });
+    hero.addEventListener('touchend', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - touchX;
+      const dy = t.clientY - touchY;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        goSlide(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
     renderSlide();
     restartHeroTimer();
 
@@ -1500,7 +1749,7 @@ const App = (() => {
   }
 
   /* ================= Catalogo ================= */
-  const TYPE_LABEL = { movie: 'Filmes', series: 'Series', anime: 'Animes', dorama: 'Doramas', live: 'Canais ao vivo' };
+  const TYPE_LABEL = { movie: 'Filmes', series: 'Series', animation: 'Animação', anime: 'Animes', dorama: 'Doramas', live: 'Canais ao vivo' };
 
   async function renderBrowse(type, kind = null) {
     const labelType = kind ? kind : type;
@@ -1513,7 +1762,7 @@ const App = (() => {
     const gridSlot = el('div', {});
     const moreSlot = el('div', { class: 'load-more-wrap' });
     page.append(top, filterBar, gridSlot, moreSlot);
-    mount(type === 'movie' ? 'movies' : type === 'series' ? 'series' : 'live', page);
+    mount(kind === 'animation' ? 'animation' : type === 'movie' ? 'movies' : type === 'series' ? 'series' : 'live', page);
     gridSlot.appendChild(skeletonGrid(12));
 
     const state = { page: 1, items: [], category: 0, sort: 'recent', pages: 1, q: '' };
@@ -1523,7 +1772,7 @@ const App = (() => {
       if (!append) gridSlot.replaceChildren(skeletonGrid(12));
       moreSlot.replaceChildren();
       try {
-        const endpoint = kind === 'anime' ? 'animes' : kind === 'dorama' ? 'doramas' : (type === 'series' ? 'series' : type === 'movie' ? 'movies' : 'live');
+        const endpoint = kind === 'animation' ? 'animations' : kind === 'anime' ? 'animes' : kind === 'dorama' ? 'doramas' : (type === 'series' ? 'series' : type === 'movie' ? 'movies' : 'live');
         const res = await API.get(endpoint, {
           page: state.page,
           category: state.category,
@@ -1558,7 +1807,7 @@ const App = (() => {
       }
     };
 
-    const renderList = (items) => (type === 'live' ? createGrid(items) : createGrid(items));
+    const renderList = (items) => createGrid(items, { live: type === 'live' });
 
     function renderFilters() {
       filterBar.replaceChildren();
@@ -1773,6 +2022,16 @@ const App = (() => {
         tmdb && tmdb.videos && tmdb.videos.length ? el('button', { class: 'btn btn-ghost btn-lg', type: 'button', html: `${ICONS.play}<span>Trailer</span>`, onclick: () => openTrailer(tmdb.videos[0]) }) : null,
         heroListButton(item),
         el('button', { class: 'btn btn-ghost', type: 'button', html: `${ICONS.back}<span>Voltar</span>`, onclick: () => history.length > 1 ? history.back() : go('/home') }),
+      ),
+      el('div', { class: 'detail-rating-box' },
+        el('span', { class: 'rating-title', text: 'Você gostou?' }),
+        createVoteControl(item, {
+          before: () => {
+            if (!State.user) { openAuthGate(); return false; }
+            if (!State.profile) { State.pendingAction = () => route(); toast('Escolha um perfil para avaliar.', 'info'); go('/profiles'); return false; }
+            return true;
+          },
+        }).node,
       ),
     );
     info.append(poster, text);

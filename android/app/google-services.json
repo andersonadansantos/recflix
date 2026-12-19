@@ -1,0 +1,59 @@
+{
+  "project_info": {
+    "project_number": "196655197479",
+    "firebase_url": "https://recflix-52265-default-rtdb.firebaseio.com",
+    "project_id": "recflix-52265",
+    "storage_bucket": "recflix-52265.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:196655197479:android:a7afb34f2b4ca276d08d02",
+        "android_client_info": {
+          "package_name": "com.RecFlix2024"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAp_1on2GD_eRun5kl61_PrpMh9RdZ3RHM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "196655197479-828puvqvr5rc96kp3ioi7k26g0feau4p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:196655197479:android:e5f08f56dd843742d08d02",
+        "android_client_info": {
+          "package_name": "com.recflix.com.br"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAp_1on2GD_eRun5kl61_PrpMh9RdZ3RHM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "196655197479-828puvqvr5rc96kp3ioi7k26g0feau4p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

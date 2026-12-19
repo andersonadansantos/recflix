@@ -40,6 +40,70 @@ function cat_row(array $r): array
         'episode_id' => isset($r['episode_id']) ? (int) $r['episode_id'] : null,
         'views_count' => (int) ($r['views_count'] ?? 0),
         'rank' => isset($r['rank']) ? (int) $r['rank'] : null,
+        'likes_count' => (int) ($r['likes_count'] ?? 0),
+        'dislikes_count' => (int) ($r['dislikes_count'] ?? 0),
+        'my_vote' => isset($r['my_vote']) ? (int) $r['my_vote'] : 0,
+    ];
+}
+
+/** Contagens de likes/deslikes e voto do perfil para varios conteudos. */
+function cat_attachRatings(array $rows, int $profileId): array
+{
+    $ids = [];
+    foreach ($rows as $row) {
+        $id = (int) ($row['id'] ?? 0);
+        if ($id > 0) {
+            $ids[$id] = true;
+        }
+    }
+    if (!$ids) {
+        return $rows;
+    }
+    $ids = array_keys($ids);
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+    $params = $ids;
+    $voteSql = '0 AS my_vote';
+    if ($profileId > 0) {
+        $voteSql = 'COALESCE((SELECT cr.vote FROM content_ratings cr WHERE cr.content_id = c.id AND cr.profile_id = ?), 0) AS my_vote';
+        array_unshift($params, $profileId);
+    }
+    $stats = Db::all(
+        "SELECT c.id,
+                (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_id = c.id AND cr.vote = 1) AS likes_count,
+                (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_id = c.id AND cr.vote = -1) AS dislikes_count,
+                $voteSql
+         FROM contents c WHERE c.id IN ($ph)",
+        $params
+    );
+    $byId = [];
+    foreach ($stats as $s) {
+        $byId[(int) $s['id']] = $s;
+    }
+    foreach ($rows as $i => $row) {
+        $s = $byId[(int) ($row['id'] ?? 0)] ?? null;
+        if ($s) {
+            $rows[$i]['likes_count'] = (int) $s['likes_count'];
+            $rows[$i]['dislikes_count'] = (int) $s['dislikes_count'];
+            $rows[$i]['my_vote'] = (int) $s['my_vote'];
+        }
+    }
+    return $rows;
+}
+
+/** Resumo de avaliacao de um conteudo para o perfil atual. */
+function cat_ratingSummary(int $contentId, int $profileId): array
+{
+    $row = Db::one(
+        "SELECT
+           (SELECT COUNT(*) FROM content_ratings WHERE content_id = ? AND vote = 1) AS likes_count,
+           (SELECT COUNT(*) FROM content_ratings WHERE content_id = ? AND vote = -1) AS dislikes_count,
+           (SELECT vote FROM content_ratings WHERE content_id = ? AND profile_id = ?) AS my_vote",
+        [$contentId, $contentId, $contentId, max(0, $profileId)]
+    );
+    return [
+        'likes_count' => (int) ($row['likes_count'] ?? 0),
+        'dislikes_count' => (int) ($row['dislikes_count'] ?? 0),
+        'my_vote' => isset($row['my_vote']) ? (int) $row['my_vote'] : 0,
     ];
 }
 
@@ -108,7 +172,7 @@ function cat_query(array $opts, ?array $profile): array
 {
     $pid = $profile ? (int) $profile['id'] : 0;
     $where = ["c.status = 'active' AND c.is_adult = 0 AND LOWER(c.name) NOT LIKE '%[xxx]%' AND LOWER(c.name) NOT LIKE '%[adulto]%' "];
-    $params = [$pid, $pid];
+    $params = [$pid, $pid, $pid];
 
     if (!empty($opts['types']) && is_array($opts['types'])) {
         $types = array_values($opts['types']);
@@ -132,6 +196,11 @@ function cat_query(array $opts, ?array $profile): array
         $where[] = 'c.category_id = ?';
         $params[] = (int) $opts['category_id'];
     }
+    if (!empty($opts['category_ids']) && is_array($opts['category_ids'])) {
+        $catIds = array_map('intval', $opts['category_ids']);
+        $where[] = 'c.category_id IN (' . implode(',', array_fill(0, count($catIds), '?')) . ')';
+        $params = array_merge($params, $catIds);
+    }
     if (!empty($opts['exclude'])) {
         $where[] = 'c.id <> ?';
         $params[] = (int) $opts['exclude'];
@@ -140,6 +209,11 @@ function cat_query(array $opts, ?array $profile): array
         $ids = array_map('intval', $opts['ids']);
         $where[] = 'c.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
         $params = array_merge($params, $ids);
+    }
+    if (!empty($opts['years']) && is_array($opts['years'])) {
+        $years = array_map('intval', $opts['years']);
+        $where[] = 'c.year IN (' . implode(',', array_fill(0, count($years), '?')) . ')';
+        $params = array_merge($params, $years);
     }
     [$kidsSql, $kidsParams] = cat_kidsFilter($profile);
     if ($kidsSql) {
@@ -154,6 +228,7 @@ function cat_query(array $opts, ?array $profile): array
         'popular' => 'watches DESC, c.created_at DESC',
         'top' => 'c.views_count DESC, c.created_at DESC',
         'release' => "COALESCE(NULLIF(m.release_date,''), c.release_date, '0000-01-01') DESC, c.id DESC",
+        'newest' => "c.year DESC, COALESCE(NULLIF(m.release_date,''), c.release_date, '0000-01-01') DESC, c.id DESC",
         default => 'c.created_at DESC, c.id DESC',
     };
     // A contagem de reproducoes por titulo so e necessaria para ordenar por
@@ -167,6 +242,9 @@ function cat_query(array $opts, ?array $profile): array
         h.position, h.duration, h.episode_id, h.updated_at AS watched_at,
         m.vote_average,
         (SELECT COUNT(*) FROM favorites f WHERE f.content_id = c.id AND f.profile_id = ?) AS in_list,
+        (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_id = c.id AND cr.vote = 1) AS likes_count,
+        (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_id = c.id AND cr.vote = -1) AS dislikes_count,
+        (SELECT cr.vote FROM content_ratings cr WHERE cr.content_id = c.id AND cr.profile_id = ?) AS my_vote,
         $watchesSql
         FROM contents c
         LEFT JOIN history h ON h.content_id = c.id AND h.profile_id = ?
@@ -181,9 +259,19 @@ function cat_query(array $opts, ?array $profile): array
 
     $page = max(1, (int) ($opts['page'] ?? 1));
     $perPage = max(1, min(10000, (int) ($opts['per_page'] ?? 24)));
-    $total = (int) Db::val("SELECT COUNT(*) FROM contents c WHERE $whereSql", array_slice($params, 2));
+    $total = (int) Db::val("SELECT COUNT(*) FROM contents c WHERE $whereSql", array_slice($params, 3));
     $rows = Db::all("$select ORDER BY $order LIMIT $perPage OFFSET " . (($page - 1) * $perPage), $params);
     return ['rows' => $rows, 'pagination' => Http::paginate($total, $page, $perPage)];
+}
+
+function cat_animationCategoryIds(): array
+{
+    $rows = Db::all(
+        "SELECT id FROM categories
+         WHERE LOWER(name) LIKE '%anima%' OR LOWER(name) LIKE '%anime%'
+            OR LOWER(name) LIKE '%desenho%' OR LOWER(name) LIKE '%animation%'"
+    );
+    return array_map('intval', array_column($rows, 'id'));
 }
 
 function cat_categories(string $type): array
@@ -466,13 +554,46 @@ function handle_catalog(string $action, string $method): void
 {
     $body = $method === 'POST' ? Http::body() : [];
 
-    // Configuracao publica de anuncios do site (banner dentro do player).
+    // Configuracao publica de anuncios do site (banner do player e banner do rodape).
     if ($action === 'ads/config') {
         $on = cat_setting('ads_enabled', '1') === '1';
         Http::ok([
             'enabled' => $on,
             'adsterra_banner_code' => $on ? cat_setting('adsterra_banner_code') : '',
+            'adsterra_footer_code' => $on ? cat_setting('adsterra_footer_code') : '',
+            'adsense_banner_code' => $on ? cat_setting('adsense_banner_code') : '',
+            'adsense_footer_code' => $on ? cat_setting('adsense_footer_code') : '',
+            'hilltopads_banner_code' => $on ? cat_setting('hilltopads_banner_code') : '',
+            'hilltopads_footer_code' => $on ? cat_setting('hilltopads_footer_code') : '',
+            'hilltopads_mobile_banner_code' => $on ? cat_setting('hilltopads_mobile_banner_code') : '',
+            'provider' => $on ? cat_setting('ads_provider', 'hilltopads') : 'hilltopads',
         ]);
+        return;
+    }
+
+    // Registro de token FCM (app Android).
+    if ($action === 'push/register' && $method === 'POST') {
+        $token = trim((string) ($body['token'] ?? ''));
+        $platform = trim((string) ($body['platform'] ?? 'android'));
+        $version = trim((string) ($body['app_version'] ?? ''));
+        if ($token === '' || strlen($token) > 512) {
+            Http::fail('Token invalido.', 422, 'invalid_token');
+            return;
+        }
+        $profile = Auth::profile();
+        $user = Auth::user();
+        $userId = $user ? (int) $user['id'] : null;
+        $profileId = $profile ? (int) $profile['id'] : null;
+        $pdo = Db::pdo();
+        $existing = Db::one('SELECT id FROM push_tokens WHERE token = ?', [$token]);
+        if ($existing) {
+            Db::q('UPDATE push_tokens SET user_id=?, profile_id=?, platform=?, app_version=?, last_seen_at=NOW(), updated_at=NOW() WHERE token=?',
+                [$userId, $profileId, $platform, $version ?: null, $token]);
+        } else {
+            Db::q('INSERT INTO push_tokens (user_id, profile_id, token, platform, app_version, last_seen_at) VALUES (?,?,?,?,?,NOW())',
+                [$userId, $profileId, $token, $platform, $version ?: null]);
+        }
+        Http::ok(['registered' => true]);
         return;
     }
 
@@ -495,6 +616,8 @@ function handle_catalog(string $action, string $method): void
                 $kidsParams
             );
         }
+        // Contagens de likes/deslikes tambem valem para o banner Hero.
+        $hero = cat_attachRatings($hero, $pid);
 
         $continue = Db::all(
             "SELECT c.id, c.type, c.name, c.poster, c.year, c.genre, c.age_rating, c.episode_count, c.season_count,
@@ -505,6 +628,7 @@ function handle_catalog(string $action, string $method): void
              ORDER BY h.updated_at DESC LIMIT 20",
             array_merge([$pid, $pid], $kidsParams)
         );
+        $continue = cat_attachRatings($continue, $pid);
 
         $favIds = array_column(Db::all('SELECT content_id FROM favorites WHERE profile_id = ? ORDER BY created_at DESC LIMIT 20', [$pid]), 'content_id');
         $mylist = $favIds ? cat_query(['limit' => 20, 'ids' => $favIds], $profile) : [];
@@ -513,7 +637,9 @@ function handle_catalog(string $action, string $method): void
         // pode esvaziar a linha, e o excesso serve de reserva.
         $recentMovies = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'sort' => 'recent'], $profile));
         $recentSeries = $cards(cat_query(['type' => 'series', 'limit' => 80, 'sort' => 'recent'], $profile));
-        $popularMovies = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'sort' => 'popular'], $profile));
+        // Filmes em destaque: os filmes mais recentes de 2025 e 2026.
+        $latestYears = [2025, 2026];
+        $popularMovies = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'sort' => 'newest', 'years' => $latestYears], $profile));
         $popularSeries = $cards(cat_query(['type' => 'series', 'limit' => 80, 'sort' => 'popular'], $profile));
         $ranked = static function (array $list): array {
             $out = [];
@@ -574,9 +700,13 @@ function handle_catalog(string $action, string $method): void
         }
 
         $rows = [];
-        $add = static function (string $id, string $title, array $items, string $kind = 'content', ?int $categoryId = null) use (&$rows) {
+        $add = static function (string $id, string $title, array $items, string $kind = 'content', ?int $categoryId = null, bool $allowRepeat = false) use (&$rows) {
             if (count($items) > 0) {
-                $rows[] = ['id' => $id, 'title' => $title, 'kind' => $kind, 'category_id' => $categoryId, 'items' => $items];
+                $row = ['id' => $id, 'title' => $title, 'kind' => $kind, 'category_id' => $categoryId, 'items' => $items];
+                if ($allowRepeat) {
+                    $row['allow_repeat'] = true;
+                }
+                $rows[] = $row;
             }
         };
 
@@ -603,29 +733,52 @@ function handle_catalog(string $action, string $method): void
         $add('new-releases-movies', 'Filmes em lançamento', $launchMovies);
         $add('new-releases-series', 'Séries em lançamento', $launchSeries);
         $add('new-seasons-series', 'Novas temporadas e episódios', $newSeasonSeries);
-        $add('popular-movies', 'Filmes em destaque', $popularMovies);
+        $add('popular-movies', 'Filmes em destaque', $popularMovies, 'content', null, true);
         $add('recent-series', 'Séries adicionadas recentemente', $recentSeries);
         $add('popular-series', 'Séries populares', $popularSeries);
 
         $categoryRows = [];
+        // Secoes de genero: mais recentes de 2025 e 2026, do ano mais novo para o
+        // mais antigo. Essas linhas repetem titulos de 2026 que ja aparecem em
+        // outras linhas da home (allow_repeat).
+        $latestMovieCats = ['acao', 'comedia', 'crime', 'aventura', 'animacao'];
         foreach (cat_categories('movie') as $i => $cat) {
-            $isAnimation = (bool) preg_match('/anima/i', M3U::normalize($cat['name']));
+            $norm = M3U::normalize($cat['name']);
+            $isAnimation = (bool) preg_match('/anima/i', $norm);
             // Fora das seis primeiras, apenas a categoria de animacao entra (posicao atual preservada).
             if ($i >= 6 && !$isAnimation) {
                 continue;
             }
-            $items = $cards(cat_query(['type' => 'movie', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
+            $isLatest = in_array($norm, $latestMovieCats, true);
+            $catOpts = ['type' => 'movie', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => $isLatest ? 'newest' : 'recent'];
+            if ($isLatest) {
+                $catOpts['years'] = $latestYears;
+            }
+            $items = $cards(cat_query($catOpts, $profile));
             if ($items) {
-                $categoryRows[] = ['id' => 'cat-movie-' . $cat['id'], 'title' => $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => $isAnimation, 'items' => $items];
+                $catOut = ['id' => 'cat-movie-' . $cat['id'], 'title' => $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => $isAnimation, 'items' => $items];
+                if ($isLatest) {
+                    $catOut['allow_repeat'] = true;
+                }
+                $categoryRows[] = $catOut;
             }
         }
         foreach (cat_categories('series') as $i => $cat) {
             if ($i >= 3) {
                 break;
             }
-            $items = $cards(cat_query(['type' => 'series', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => 'recent'], $profile));
+            $isLatest = (bool) preg_match('/anima/i', M3U::normalize($cat['name']));
+            $catOpts = ['type' => 'series', 'limit' => 80, 'category_id' => $cat['id'], 'sort' => $isLatest ? 'newest' : 'recent'];
+            if ($isLatest) {
+                $catOpts['years'] = $latestYears;
+            }
+            $items = $cards(cat_query($catOpts, $profile));
             if ($items) {
-                $categoryRows[] = ['id' => 'cat-series-' . $cat['id'], 'title' => 'Séries: ' . $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => false, 'items' => $items];
+                $catOut = ['id' => 'cat-series-' . $cat['id'], 'title' => 'Séries: ' . $cat['name'], 'kind' => 'category', 'category_id' => (int) $cat['id'], 'is_animation' => false, 'items' => $items];
+                if ($isLatest) {
+                    $catOut['allow_repeat'] = true;
+                }
+                $categoryRows[] = $catOut;
             }
         }
         $moviesPlaced = false;
@@ -657,10 +810,12 @@ function handle_catalog(string $action, string $method): void
         $seen = [];
         $unique = [];
         foreach ($rows as $row) {
+            $allowRepeat = !empty($row['allow_repeat']);
+            unset($row['allow_repeat']);
             $items = [];
             foreach ($row['items'] as $item) {
                 $id = (int) ($item['id'] ?? 0);
-                if ($id > 0 && isset($seen[$id])) {
+                if ($id > 0 && isset($seen[$id]) && !$allowRepeat) {
                     continue;
                 }
                 if ($id > 0) {
@@ -705,6 +860,29 @@ function handle_catalog(string $action, string $method): void
             'profile' => $profile ? ['id' => $pid, 'name' => $profile['name'], 'avatar' => $profile['avatar'], 'is_kids' => (int) $profile['is_kids']] : null,
             'guest' => !Auth::user(),
             'empty' => !$recentMovies && !$recentSeries && !$liveCats,
+        ]);
+        return;
+    }
+
+    if ($action === 'animations') {
+        $profile = Auth::profile();
+        $catIds = cat_animationCategoryIds();
+        if (!$catIds) {
+            Http::ok(['items' => [], 'pagination' => Http::paginate(0, 1, 24), 'categories' => []]);
+            return;
+        }
+        $res = cat_query([
+            'types' => ['movie', 'series'],
+            'category_ids' => $catIds,
+            'q' => mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100),
+            'page' => (int) ($_GET['page'] ?? 1),
+            'per_page' => (int) ($_GET['per_page'] ?? 24),
+            'sort' => (string) ($_GET['sort'] ?? 'recent'),
+        ], $profile);
+        Http::ok([
+            'items' => array_map('cat_row', $res['rows']),
+            'pagination' => $res['pagination'],
+            'categories' => [],
         ]);
         return;
     }
@@ -766,6 +944,7 @@ function handle_catalog(string $action, string $method): void
         if (!$content) {
             Http::fail('Conteudo nao encontrado.', 404, 'not_found');
         }
+        $content = array_merge($content, cat_ratingSummary($id, $profile ? (int) $profile['id'] : 0));
         $item = cat_row($content) + [
             'description' => $content['description'],
             'stream_url' => null,
@@ -867,14 +1046,19 @@ function handle_catalog(string $action, string $method): void
             $video = cat_setting('ad_video_url');
             $image = cat_setting('ad_image_url');
             $banner = cat_setting('adsterra_banner_code');
-            if ($video !== '' || $image !== '' || $banner !== '') {
+            $adsenseBanner = cat_setting('adsense_banner_code');
+            $hilltopadsBanner = cat_setting('hilltopads_banner_code');
+            if ($video !== '' || $image !== '' || $banner !== '' || $adsenseBanner !== '') {
                 $ads = [
                     'enabled' => true,
                     'video_url' => $video,
                     'image_url' => $image,
                     'click_url' => cat_setting('ad_click_url'),
                     'skip_after' => max(0, (int) cat_setting('ad_skip_seconds', '5')),
+                    'provider' => cat_setting('ads_provider', 'hilltopads'),
                     'adsterra_banner_code' => $banner,
+                    'adsense_banner_code' => $adsenseBanner,
+                    'hilltopads_banner_code' => $hilltopadsBanner,
                 ];
             }
         }
@@ -883,6 +1067,7 @@ function handle_catalog(string $action, string $method): void
         cat_registerView((int) $content['id'], (int) $profile['id']);
 
         $history = Db::one('SELECT * FROM history WHERE profile_id = ? AND content_id = ?', [$profile['id'], $contentId]);
+        $rating = cat_ratingSummary($contentId, (int) $profile['id']);
         Http::ok([
             'content_id' => (int) $content['id'],
             'type' => $content['type'],
@@ -896,6 +1081,9 @@ function handle_catalog(string $action, string $method): void
             'next_episode_id' => $nextEpisodeId,
             'autoplay' => (int) $profile['autoplay'],
             'preferred_quality' => $profile['preferred_quality'],
+            'likes_count' => $rating['likes_count'],
+            'dislikes_count' => $rating['dislikes_count'],
+            'my_vote' => $rating['my_vote'],
             'resume' => ($history && $history['episode_id'] == ($episodeId ?: null) && !(int) $history['completed'] && (int) $history['position'] > 10)
                 ? (int) $history['position'] : 0,
             'ads' => $ads,
@@ -967,7 +1155,37 @@ function handle_catalog(string $action, string $method): void
              ORDER BY f.created_at DESC LIMIT 200",
             [$profile['id']]
         );
+        $rows = cat_attachRatings($rows, (int) $profile['id']);
         Http::ok(array_map(static fn ($r) => cat_row($r) + ['in_list' => true], $rows));
+        return;
+    }
+
+    if ($action === 'rate') {
+        if ($method !== 'POST') {
+            Http::fail('Metodo invalido.', 405, 'method');
+        }
+        $profile = Auth::requireProfile();
+        $contentId = (int) Http::input($body, 'content_id', 0);
+        $vote = (int) Http::input($body, 'vote', 0);
+        if (!in_array($vote, [-1, 1], true)) {
+            throw new InvalidArgumentException('Avaliacao invalida.');
+        }
+        if (!Db::val("SELECT id FROM contents WHERE id = ? AND status='active' AND is_adult = 0", [$contentId])) {
+            Http::fail('Conteudo nao encontrado.', 404, 'not_found');
+        }
+        $existing = Db::one('SELECT vote FROM content_ratings WHERE content_id = ? AND profile_id = ?', [$contentId, $profile['id']]);
+        if ($existing && (int) $existing['vote'] === $vote) {
+            Db::q('DELETE FROM content_ratings WHERE content_id = ? AND profile_id = ?', [$contentId, $profile['id']]);
+        } else {
+            Db::q(
+                'INSERT INTO content_ratings (content_id, profile_id, vote) VALUES (?,?,?)
+                 ON DUPLICATE KEY UPDATE vote = VALUES(vote), updated_at = NOW()',
+                [$contentId, $profile['id'], $vote]
+            );
+        }
+        $rating = cat_ratingSummary($contentId, (int) $profile['id']);
+        Cache::flush();
+        Http::ok($rating + ['content_id' => $contentId]);
         return;
     }
 
@@ -1004,6 +1222,7 @@ function handle_catalog(string $action, string $method): void
             [$profile['id'], $profile['id']]
         );
         $total = (int) Db::val('SELECT COUNT(*) FROM history h JOIN contents c ON c.id = h.content_id WHERE h.profile_id = ? AND c.status="active" AND c.is_adult = 0', [$profile['id']]);
+        $rows = cat_attachRatings($rows, (int) $profile['id']);
         Http::ok(['items' => array_map('cat_row', $rows), 'pagination' => Http::paginate($total, $page, $per)]);
         return;
     }

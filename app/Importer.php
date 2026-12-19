@@ -162,6 +162,16 @@ class Importer
         }
         Cache::flush();
 
+        // Avisa todos os dispositivos quando a linha "Chegando agora" ganha titulos.
+        if ((int) $this->stats['added'] > 0) {
+            try {
+                FcmPush::notifyNewArrivals();
+            } catch (Throwable $e) {
+                // Push e complementar: uma falha nunca pode abortar a importacao.
+                Auth::log($this->listId, 'warning', 'Falha ao notificar novos titulos: ' . $e->getMessage());
+            }
+        }
+
         if ($lock) {
             flock($lock, LOCK_UN);
             fclose($lock);

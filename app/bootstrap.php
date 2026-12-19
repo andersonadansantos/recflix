@@ -25,6 +25,7 @@ require_once RECFLIX_ROOT . '/app/Turnstile.php';
 require_once RECFLIX_ROOT . '/app/GoogleAuth.php';
 require_once RECFLIX_ROOT . '/app/FacebookAuth.php';
 require_once RECFLIX_ROOT . '/app/Mailer.php';
+require_once RECFLIX_ROOT . '/app/FcmPush.php';
 
 Config::load();
 date_default_timezone_set(Config::get('app.timezone', 'America/Sao_Paulo'));

@@ -12,11 +12,12 @@ $token = isset($_GET['token']) ? (string) $_GET['token'] : '';
 <link rel="icon" href="favicon.ico?v=20261218" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261218">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261218">
-<link rel="stylesheet" href="assets/css/app.css?v=20261326">
+<link rel="stylesheet" href="assets/css/app.css?v=20261380">
+<script src="assets/js/favicon-blink.js?v=20261357"></script>
 </head>
 <body style="background:#080808">
 <header class="topbar" style="position:static">
-  <a class="brand" href="./"><img class="brand-logo" src="assets/img/recflix.webp" alt="RECFLIX" width="824" height="156"></a>
+  <a class="brand" href="./"><span class="brand-logo"><img src="assets/img/recflix-logo.webp?v=20261357" alt="RECFLIX" width="824" height="156"></span></a>
 </header>
 <main class="privacy-page" style="max-width:640px">
   <h1>Excluir conta</h1>

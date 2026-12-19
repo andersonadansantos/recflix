@@ -30,6 +30,8 @@ const ICONS = {
   spinner: '<span class="spinner sm" aria-hidden="true"></span>',
   star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
   cast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 18.5a2.5 2.5 0 012.5 2.5M3 14.5A6.5 6.5 0 019.5 21M3 10.5A10.5 10.5 0 0113.5 21"/><path d="M3 6.5V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2h-7"/></svg>',
+  thumbUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10v10H4V10h3zM7 10l4-6c1.2 0 2 .8 2 2v3h5.5c1 0 1.7.9 1.5 1.9l-1.2 6.2c-.2.9-.9 1.4-1.8 1.4H7"/></svg>',
+  thumbDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 14V4h3v10h-3zM17 14l-4 6c-1.2 0-2-.8-2-2v-3H5.5c-1 0-1.7-.9-1.5-1.9l1.2-6.2C5.4 6 6.1 5.5 7 5.5h10"/></svg>',
 };
 
 function el(tag, attrs = {}, ...children) {
@@ -194,6 +196,79 @@ function ageBadge(rating) {
   return el('span', { class: 'badge-age', title: 'Classificacao indicativa', text: rating });
 }
 
+/* ---------- Avaliacoes (like / deslike) ---------- */
+function voteCounts(item) {
+  const likes = Math.max(0, Number(item && item.likes_count) || 0);
+  const dislikes = Math.max(0, Number(item && item.dislikes_count) || 0);
+  const raw = Number(item && item.my_vote);
+  return { likes, dislikes, myVote: raw === 1 ? 1 : raw === -1 ? -1 : 0 };
+}
+
+/** Apenas exibe as quantidades (usado nos cards e no Hero). */
+function voteStatsNode(item) {
+  const c = voteCounts(item);
+  const stat = (dir, count, active) => el('span', {
+    class: `vote-stat ${dir}${active ? ' active' : ''}`,
+    title: `${count} ${dir === 'up' ? (count === 1 ? 'curtida' : 'curtidas') : (count === 1 ? 'nao curtida' : 'nao curtidas')}`,
+    'aria-label': `${count} ${dir === 'up' ? 'curtidas' : 'nao curtidas'}`,
+  },
+    el('span', { class: 'vote-ico', html: dir === 'up' ? ICONS.thumbUp : ICONS.thumbDown }),
+    el('span', { class: 'vote-num', text: String(count) }),
+  );
+  return el('span', { class: 'vote-stats' }, stat('up', c.likes, c.myVote === 1), stat('down', c.dislikes, c.myVote === -1));
+}
+
+/** Botoes de like e deslike com contagem, usados na descricao e no fim do video. */
+function createVoteControl(item, options = {}) {
+  const upCount = el('span', { class: 'vote-count' });
+  const downCount = el('span', { class: 'vote-count' });
+  const upBtn = el('button', { class: 'vote-btn up', type: 'button', 'aria-pressed': 'false' },
+    el('span', { class: 'vote-ico', html: ICONS.thumbUp }), el('span', { class: 'vote-label', text: 'Gostei' }), upCount);
+  const downBtn = el('button', { class: 'vote-btn down', type: 'button', 'aria-pressed': 'false' },
+    el('span', { class: 'vote-ico', html: ICONS.thumbDown }), el('span', { class: 'vote-label', text: 'Não gostei' }), downCount);
+  const wrap = el('div', { class: 'vote-control' }, upBtn, downBtn);
+  let busy = false;
+
+  const render = () => {
+    const c = voteCounts(item);
+    upCount.textContent = String(c.likes);
+    downCount.textContent = String(c.dislikes);
+    upBtn.classList.toggle('active', c.myVote === 1);
+    downBtn.classList.toggle('active', c.myVote === -1);
+    upBtn.setAttribute('aria-pressed', c.myVote === 1 ? 'true' : 'false');
+    downBtn.setAttribute('aria-pressed', c.myVote === -1 ? 'true' : 'false');
+    upBtn.title = c.myVote === 1 ? 'Remover gostei' : 'Gostei';
+    downBtn.title = c.myVote === -1 ? 'Remover nao gostei' : 'Nao gostei';
+  };
+
+  const send = async (vote) => {
+    if (busy) return;
+    if (typeof options.before === 'function' && options.before() === false) return;
+    busy = true;
+    upBtn.disabled = true;
+    downBtn.disabled = true;
+    try {
+      const res = await API.post('rate', { content_id: item.id, vote });
+      item.likes_count = res.likes_count;
+      item.dislikes_count = res.dislikes_count;
+      item.my_vote = res.my_vote;
+      render();
+      toast(item.my_vote === 1 ? 'Você gostou.' : item.my_vote === -1 ? 'Você não gostou.' : 'Avaliação removida.', 'info');
+      if (typeof options.onChange === 'function') options.onChange(item, res);
+    } catch (err) {
+      toast(err && err.message ? err.message : 'Não foi possível registrar sua avaliação.', 'error');
+    } finally {
+      busy = false;
+      upBtn.disabled = false;
+      downBtn.disabled = false;
+    }
+  };
+  upBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send(1); });
+  downBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send(-1); });
+  render();
+  return { node: wrap, render, upBtn, downBtn };
+}
+
 /* ---------- Card ---------- */
 function createCard(item, options = {}) {
   const card = el('button', {
@@ -207,13 +282,15 @@ function createCard(item, options = {}) {
   if (item.rating != null) {
     poster.appendChild(el('span', { class: 'card-rating', text: `★ ${Number(item.rating).toFixed(1)}` }));
   }
-  if (item.type === 'live') {
+  const isLive = item.type === 'live';
+  if (isLive) {
     poster.appendChild(el('span', { class: 'card-badge live', text: 'AO VIVO' }));
+  } else {
+    const overlay = el('div', { class: 'card-overlay' },
+      el('span', { class: 'card-title-in', text: item.name }),
+    );
+    poster.appendChild(overlay);
   }
-  const overlay = el('div', { class: 'card-overlay' },
-    el('span', { class: 'card-title-in', text: item.name }),
-  );
-  poster.appendChild(overlay);
   if (options.showProgress && item.progress) {
     const bar = el('div', { class: 'progress-bar' }, el('span', { style: `width:${item.progress}%` }));
     poster.appendChild(bar);
@@ -254,6 +331,12 @@ function createCard(item, options = {}) {
     card.appendChild(el('span', { class: 'top10-rank', 'aria-hidden': 'true', text: String(item.rank) }));
   }
   card.appendChild(poster);
+  if (isLive) {
+    card.appendChild(el('div', { class: 'card-live-foot' },
+      el('span', { class: 'card-live-title', text: item.name }),
+    ));
+  }
+  card.appendChild(el('div', { class: 'card-votes' }, voteStatsNode(item)));
   card.addEventListener('click', () => App.openItem(item));
   card.addEventListener('focus', () => {
     card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -338,7 +421,7 @@ function lazyRow(row) {
 }
 
 function createGrid(items, options = {}) {
-  const grid = el('div', { class: 'grid', role: 'list' });
+  const grid = el('div', { class: `grid${options.live ? ' grid-live' : ''}`, role: 'list' });
   if (!items.length) return grid;
   items.forEach((item) => {
     const holder = el('div', { role: 'listitem', style: 'display:contents' });

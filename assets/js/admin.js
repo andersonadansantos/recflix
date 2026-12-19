@@ -26,6 +26,7 @@ const AdminApp = (() => {
     { id: 'payment', label: 'Config. Pagamento', href: '#/payment', icon: ICONS.settings, superOnly: true },
     { id: 'googleplay', label: 'Google Play Billing', href: '#/googleplay', icon: ICONS.star, superOnly: true },
     { id: 'ads', label: 'Anuncios', href: '#/ads', icon: ICONS.cast, superOnly: true },
+    { id: 'push', label: 'Notificacoes Push', href: '#/push', icon: ICONS.info, superOnly: true },
     { group: 'Administracao' },
     { id: 'users', label: 'Usuarios', href: '#/users', icon: ICONS.user, superOnly: true },
     { id: 'privacy', label: 'Privacidade', href: '#/privacy', icon: ICONS.info, superOnly: true },
@@ -60,7 +61,7 @@ const AdminApp = (() => {
     } catch (err) {
       root.innerHTML = '';
       root.append(el('div', { class: 'admin-login' }, el('div', { class: 'card-box' },
-        el('div', { class: 'brand' }, el('img', { class: 'brand-logo', src: 'assets/img/recflix.webp', alt: 'RECFLIX', width: '824', height: '156' })),
+        el('div', { class: 'brand' }, el('span', { class: 'brand-logo' }, el('img', { src: 'assets/img/recflix-logo.webp?v=20261357', alt: 'RECFLIX', width: '824', height: '156' }))),
         el('p', { style: 'color:#b3b3b3;margin:10px 0 18px', text: err.message }),
         el('button', { class: 'btn btn-primary btn-block', text: 'Recarregar', onclick: () => location.reload() }),
       )));
@@ -138,7 +139,7 @@ const AdminApp = (() => {
       }
     });
     root.appendChild(el('div', { class: 'admin-login' }, el('div', { class: 'card-box' },
-      el('div', { class: 'brand' }, el('img', { class: 'brand-logo', src: 'assets/img/recflix.webp', alt: 'RECFLIX', width: '824', height: '156' })),
+      el('div', { class: 'brand' }, el('span', { class: 'brand-logo' }, el('img', { src: 'assets/img/recflix-logo.webp?v=20261357', alt: 'RECFLIX', width: '824', height: '156' }))),
       el('p', { style: 'font-size:11px;letter-spacing:.2em;color:#8c8c8c;margin:6px 0 22px', text: 'PAINEL ADMINISTRATIVO' }),
       form,
       el('div', { style: 'display:flex;justify-content:space-between;margin-top:16px;font-size:12px' },
@@ -165,7 +166,7 @@ const AdminApp = (() => {
     root.innerHTML = '';
     const sidebar = el('aside', { class: 'admin-sidebar' });
     sidebar.appendChild(el('a', { class: 'brand', href: '#/dashboard' },
-      el('img', { class: 'brand-logo', src: 'assets/img/recflix.webp', alt: 'RECFLIX', width: '824', height: '156' }),
+      el('span', { class: 'brand-logo' }, el('img', { src: 'assets/img/recflix-logo.webp?v=20261357', alt: 'RECFLIX', width: '824', height: '156' })),
       el('small', { text: 'ADMIN' }),
     ));
     const nav = el('nav', { class: 'admin-nav', 'aria-label': 'Menu administrativo' });
@@ -224,6 +225,7 @@ const AdminApp = (() => {
       deletions: renderDeletions,
       reports: renderReportedErrors,
       ads: renderAds,
+      push: renderPushConfig,
       users: renderUsers,
       email: renderEmailConfig,
       settings: renderSettings,
@@ -2024,36 +2026,59 @@ const AdminApp = (() => {
   async function renderAds(main) {
     const data = await API.get('admin/settings');
     const s = data.settings || {};
+    let currentProvider = s.ads_provider || 'hilltopads';
     clear(main);
-    main.appendChild(header('Anuncios', 'Anuncios exibidos apenas dentro do player, para planos com anuncios.'));
+    main.appendChild(header('Anuncios', 'Anuncios exibidos para planos com anuncios (plano gratuito).'));
+
     const adsEnabled = el('input', { type: 'checkbox', checked: s.ads_enabled === '1' });
+
+    // Adsterra
     const adsterraBannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_banner_code || '', placeholder: 'Cole aqui o codigo do banner do Adsterra' });
+    const adsterraFooterCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsterra_footer_code || '', placeholder: 'Cole aqui o codigo do banner horizontal do rodape' });
     const videoUrl = el('input', { class: 'input', value: s.ad_video_url || '', placeholder: 'https://.../anuncio.mp4' });
     const imageUrl = el('input', { class: 'input', value: s.ad_image_url || '', placeholder: 'https://.../banner.jpg' });
     const clickUrl = el('input', { class: 'input', value: s.ad_click_url || '', placeholder: 'https://.../campanha' });
     const skip = el('input', { class: 'input', type: 'number', min: '0', max: '120', value: s.ad_skip_seconds || '5' });
-    const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar anuncios' });
-    saveBtn.addEventListener('click', async () => {
-      loadingButton(saveBtn, true, 'Salvando...');
-      try {
-        const res = await API.post('admin/settings', {
-          ads_enabled: adsEnabled.checked,
-          adsterra_banner_code: adsterraBannerCode.value.trim(),
-          ad_video_url: videoUrl.value.trim(),
-          ad_image_url: imageUrl.value.trim(),
-          ad_click_url: clickUrl.value.trim(),
-          ad_skip_seconds: skip.value,
-        });
-        toast(res.message);
-      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
-    });
-    main.appendChild(el('div', { class: 'admin-card' },
-      el('h2', { text: 'Banner dentro do player (Adsterra)' }),
+
+    // Google AdSense
+    const adsenseClientId = el('input', { class: 'input', value: s.adsense_client_id || '', placeholder: 'ca-pub-...' });
+    const adsenseAutoCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_auto_code || '', placeholder: 'Cole aqui o codigo de anuncios automaticos do AdSense' });
+    const adsenseBannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_banner_code || '', placeholder: 'Cole aqui o codigo do banner do AdSense para o player' });
+    const adsenseFooterCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_footer_code || '', placeholder: 'Cole aqui o codigo do banner horizontal do rodape do AdSense' });
+    const adsenseInArticleCode = el('textarea', { class: 'textarea', rows: '4', value: s.adsense_in_article_code || '', placeholder: 'Cole aqui o codigo de anuncio no artigo do AdSense' });
+
+    // HilltopAds
+    const hilltopadsBannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.hilltopads_banner_code || '', placeholder: 'Cole aqui o codigo do banner do HilltopAds para o player' });
+    const hilltopadsFooterCode = el('textarea', { class: 'textarea', rows: '4', value: s.hilltopads_footer_code || '', placeholder: 'Cole aqui o codigo do banner horizontal do rodape (HilltopAds)' });
+    const hilltopadsMobileBannerCode = el('textarea', { class: 'textarea', rows: '4', value: s.hilltopads_mobile_banner_code || '', placeholder: 'Cole aqui o codigo do Multi Tag Banner somente mobile (HilltopAds)' });
+
+    // Tabs
+    const tabs = el('div', { class: 'toolbar', style: 'margin-bottom:14px' });
+    const adsterraTab = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Adsterra' });
+    const adsenseTab = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Google AdSense' });
+    const hilltopadsTab = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'HilltopAds' });
+    tabs.append(adsterraTab, adsenseTab, hilltopadsTab);
+    main.appendChild(tabs);
+
+    const adsterraActivateBtn = el('button', { class: `btn ${currentProvider === 'adsterra' ? 'btn-primary' : 'btn-outline'} btn-sm`, type: 'button', text: currentProvider === 'adsterra' ? 'Ativo: Adsterra' : 'Ativar Adsterra' });
+    const adsterraPanel = el('div', { class: 'admin-card' });
+    adsterraPanel.append(
+      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px' },
+        el('h2', { text: 'Banner dentro do player (Adsterra)', style: 'margin:0' }),
+        adsterraActivateBtn,
+      ),
       el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'O banner aparece somente dentro do player, no canto superior direito, para planos com anuncios (plano gratuito). Nenhum anuncio aparece na home ou na pagina do titulo.' }),
       el('div', { class: 'form-grid' },
         el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, adsEnabled, 'Exibir anuncios para planos com anuncios (plano gratuito)')),
         el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do Adsterra' }), adsterraBannerCode,
           el('div', { class: 'form-help', text: 'Cole o codigo do banner gerado no painel do Adsterra.' })),
+      ),
+      el('div', { class: 'divider' }),
+      el('h2', { text: 'Banner horizontal do rodape' }),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Aparece para planos com anuncios: no celular fica fixo acima do menu do rodape (use um banner pequeno, como 320x50) e no computador fica flutuante no rodape da tela (use um banner horizontal, como 468x60). Fica escondido no modo TV e dentro do player.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do rodape (Adsterra)' }), adsterraFooterCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do banner horizontal gerado no painel do Adsterra.' })),
       ),
       el('div', { class: 'divider' }),
       el('h2', { text: 'Anuncio antes da reproducao (opcional)' }),
@@ -2064,8 +2089,225 @@ const AdminApp = (() => {
         el('div', { class: 'field' }, el('label', { text: 'Link do anuncio' }), clickUrl),
         el('div', { class: 'field' }, el('label', { text: 'Liberar botao pular apos (segundos)' }), skip),
       ),
-      el('div', { style: 'margin-top:16px' }, saveBtn),
-    ));
+    );
+
+    const adsenseActivateBtn = el('button', { class: `btn ${currentProvider === 'adsense' ? 'btn-primary' : 'btn-outline'} btn-sm`, type: 'button', text: currentProvider === 'adsense' ? 'Ativo: Google AdSense' : 'Ativar Google AdSense' });
+    const adsensePanel = el('div', { class: 'admin-card', style: 'display:none' });
+    adsensePanel.append(
+      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px' },
+        el('h2', { text: 'Google AdSense', style: 'margin:0' }),
+        adsenseActivateBtn,
+      ),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Configure os banners do Google AdSense nos mesmos locais do Adsterra: dentro do player e no rodape. Se os dois estiverem preenchidos, o Adsterra tem prioridade na exibicao.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Client ID do AdSense' }), adsenseClientId,
+          el('div', { class: 'form-help', text: 'Formato ca-pub-...' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo de anuncios automaticos (opcional)' }), adsenseAutoCode),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do AdSense para o player' }), adsenseBannerCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do banner gerado no painel do AdSense.' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do rodape (AdSense)' }), adsenseFooterCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do banner horizontal do rodape gerado no painel do AdSense.' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo de anuncio no artigo (opcional)' }), adsenseInArticleCode),
+      ),
+    );
+
+    const hilltopadsActivateBtn = el('button', { class: `btn ${currentProvider === 'hilltopads' ? 'btn-primary' : 'btn-outline'} btn-sm`, type: 'button', text: currentProvider === 'hilltopads' ? 'Ativo: HilltopAds' : 'Ativar HilltopAds' });
+    const hilltopadsPanel = el('div', { class: 'admin-card', style: 'display:none' });
+    hilltopadsPanel.append(
+      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px' },
+        el('h2', { text: 'HilltopAds', style: 'margin:0' }),
+        hilltopadsActivateBtn,
+      ),
+      el('p', { class: 'form-help', style: 'margin:-4px 0 12px', text: 'Configure os banners do HilltopAds nos mesmos locais: dentro do player e no rodape. Se preenchido, tem prioridade quando ativado.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do HilltopAds para o player' }), hilltopadsBannerCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do banner gerado no painel do HilltopAds.' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do banner do rodape (HilltopAds)' }), hilltopadsFooterCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do banner horizontal do rodape gerado no painel do HilltopAds.' })),
+        el('div', { class: 'field full' }, el('label', { text: 'Codigo do Multi Tag Banner somente mobile (celulares e tablets)' }), hilltopadsMobileBannerCode,
+          el('div', { class: 'form-help', text: 'Cole o codigo do Multi Tag Banner somente mobile. Aparece apenas em celulares e tablets.' })),
+      ),
+    );
+
+    main.append(adsterraPanel, adsensePanel, hilltopadsPanel);
+
+    const showTab = (tab) => {
+      adsterraPanel.style.display = tab === 'adsterra' ? '' : 'none';
+      adsensePanel.style.display = tab === 'adsense' ? '' : 'none';
+      hilltopadsPanel.style.display = tab === 'hilltopads' ? '' : 'none';
+      adsterraTab.className = `btn ${tab === 'adsterra' ? 'btn-light' : 'btn-ghost'} btn-sm`;
+      adsenseTab.className = `btn ${tab === 'adsense' ? 'btn-light' : 'btn-ghost'} btn-sm`;
+      hilltopadsTab.className = `btn ${tab === 'hilltopads' ? 'btn-light' : 'btn-ghost'} btn-sm`;
+    };
+    adsterraTab.addEventListener('click', () => showTab('adsterra'));
+    adsenseTab.addEventListener('click', () => showTab('adsense'));
+    hilltopadsTab.addEventListener('click', () => showTab('hilltopads'));
+
+    const updateProviderButtons = () => {
+      adsterraActivateBtn.className = `btn ${currentProvider === 'adsterra' ? 'btn-primary' : 'btn-outline'} btn-sm`;
+      adsterraActivateBtn.textContent = currentProvider === 'adsterra' ? 'Ativo: Adsterra' : 'Ativar Adsterra';
+      adsenseActivateBtn.className = `btn ${currentProvider === 'adsense' ? 'btn-primary' : 'btn-outline'} btn-sm`;
+      adsenseActivateBtn.textContent = currentProvider === 'adsense' ? 'Ativo: Google AdSense' : 'Ativar Google AdSense';
+      hilltopadsActivateBtn.className = `btn ${currentProvider === 'hilltopads' ? 'btn-primary' : 'btn-outline'} btn-sm`;
+      hilltopadsActivateBtn.textContent = currentProvider === 'hilltopads' ? 'Ativo: HilltopAds' : 'Ativar HilltopAds';
+    };
+    const activateProvider = async (provider) => {
+      try {
+        await API.post('admin/settings', { ads_provider: provider });
+        currentProvider = provider;
+        updateProviderButtons();
+        toast(provider === 'adsense' ? 'Google AdSense ativado.' : provider === 'hilltopads' ? 'HilltopAds ativado.' : 'Adsterra ativado.');
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    adsterraActivateBtn.addEventListener('click', () => { if (currentProvider !== 'adsterra') activateProvider('adsterra'); });
+    adsenseActivateBtn.addEventListener('click', () => { if (currentProvider !== 'adsense') activateProvider('adsense'); });
+    hilltopadsActivateBtn.addEventListener('click', () => { if (currentProvider !== 'hilltopads') activateProvider('hilltopads'); });
+
+    const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar anuncios' });
+    saveBtn.addEventListener('click', async () => {
+      loadingButton(saveBtn, true, 'Salvando...');
+      try {
+        const res = await API.post('admin/settings', {
+          ads_enabled: adsEnabled.checked,
+          adsterra_banner_code: adsterraBannerCode.value.trim(),
+          adsterra_footer_code: adsterraFooterCode.value.trim(),
+          ad_video_url: videoUrl.value.trim(),
+          ad_image_url: imageUrl.value.trim(),
+          ad_click_url: clickUrl.value.trim(),
+          ad_skip_seconds: skip.value,
+          ads_provider: currentProvider,
+          adsense_client_id: adsenseClientId.value.trim(),
+          adsense_auto_code: adsenseAutoCode.value.trim(),
+          adsense_banner_code: adsenseBannerCode.value.trim(),
+          adsense_footer_code: adsenseFooterCode.value.trim(),
+          adsense_in_article_code: adsenseInArticleCode.value.trim(),
+          hilltopads_banner_code: hilltopadsBannerCode.value.trim(),
+          hilltopads_footer_code: hilltopadsFooterCode.value.trim(),
+          hilltopads_mobile_banner_code: hilltopadsMobileBannerCode.value.trim(),
+        });
+        toast(res.message);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
+    });
+    main.appendChild(el('div', { style: 'margin-top:16px' }, saveBtn));
+  }
+
+  /* ---------- Notificacoes Push (FCM) ---------- */
+  async function renderPushConfig(main) {
+    const data = await API.get('admin/settings');
+    const s = data.settings || {};
+    const tokens = await API.get('admin/push/tokens');
+    let pushUsers = [];
+    try { pushUsers = await API.get('admin/push/users') || []; } catch (err) { /* endpoint ainda sem migracao */ }
+    clear(main);
+    main.appendChild(header('Notificacoes Push', 'Envio de notificacoes para o app Android (FCM).'));
+
+    const enabled = el('input', { type: 'checkbox', checked: s.fcm_enabled === '1' });
+    const projectId = el('input', { class: 'input', value: s.fcm_project_id || '', placeholder: 'recflix-52265' });
+    const serviceAccount = el('textarea', { class: 'textarea', rows: '8', value: '', placeholder: s.fcm_secret_set ? 'Conta de servico ja salva. Cole um novo JSON para substituir.' : 'Cole aqui o JSON da conta de servico do Firebase' });
+
+    const saveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Salvar configuracao FCM' });
+    saveBtn.addEventListener('click', async () => {
+      loadingButton(saveBtn, true, 'Salvando...');
+      try {
+        const payload = {
+          fcm_enabled: enabled.checked,
+          fcm_project_id: projectId.value.trim(),
+        };
+        if (serviceAccount.value.trim() !== '') {
+          payload.fcm_service_account_json = serviceAccount.value.trim();
+        }
+        const res = await API.post('admin/settings', payload);
+        toast(res.message);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(saveBtn, false); }
+    });
+
+    const cfgCard = el('div', { class: 'admin-card' });
+    cfgCard.append(
+      el('h2', { text: 'Configuracao do Firebase' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { class: 'checkbox-line' }, enabled, 'Ativar notificacoes push')),
+        el('div', { class: 'field full' }, el('label', { text: 'Project ID do Firebase' }), projectId),
+        el('div', { class: 'field full' }, el('label', { text: 'Conta de servico (JSON)' }), serviceAccount,
+          el('div', { class: 'form-help', text: 'Baixe em Firebase Console > Configuracoes do projeto > Contas de servico. O JSON fica salvo no servidor.' })),
+      ),
+      el('div', { style: 'margin-top:12px' }, saveBtn),
+    );
+    main.appendChild(cfgCard);
+
+    const infoCard = el('div', { class: 'admin-card' });
+    infoCard.append(
+      el('h2', { text: 'Tokens registrados' }),
+      el('p', { text: 'Total: ' + (tokens.count || 0) }),
+      el('p', { class: 'form-help', text: 'Dispositivos Android que registraram token FCM.' }),
+    );
+    main.appendChild(infoCard);
+
+    // Envio
+    const titleInput = el('input', { class: 'input', placeholder: 'Titulo da notificacao' });
+    const bodyInput = el('textarea', { class: 'textarea', rows: '3', placeholder: 'Texto da notificacao' });
+    const linkInput = el('input', { class: 'input', placeholder: 'https://... ou #/home (opcional)' });
+    const imageInput = el('input', { class: 'input', placeholder: 'https://... imagem (opcional)' });
+    const sendBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Enviar para todos' });
+    sendBtn.addEventListener('click', async () => {
+      loadingButton(sendBtn, true, 'Enviando...');
+      try {
+        const res = await API.post('admin/push/send', {
+          title: titleInput.value.trim(),
+          body: bodyInput.value.trim(),
+          link: linkInput.value.trim(),
+          image: imageInput.value.trim(),
+        });
+        toast(`Enviado: ${res.sent || 0}, falhas: ${res.failed || 0}`);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(sendBtn, false); }
+    });
+
+    const sendCard = el('div', { class: 'admin-card' });
+    sendCard.append(
+      el('h2', { text: 'Enviar notificacao' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Titulo' }), titleInput),
+        el('div', { class: 'field full' }, el('label', { text: 'Texto' }), bodyInput),
+        el('div', { class: 'field' }, el('label', { text: 'Link (opcional)' }), linkInput),
+        el('div', { class: 'field' }, el('label', { text: 'Imagem (opcional)' }), imageInput),
+      ),
+      el('div', { style: 'margin-top:12px' }, sendBtn),
+    );
+    main.appendChild(sendCard);
+
+    // Envio para um unico usuario (apenas usuarios com dispositivo registrado).
+    const userSelect = el('select', { class: 'select' },
+      el('option', { value: '', text: 'Selecione um usuario com app instalado' }),
+      ...pushUsers.map((u) => el('option', {
+        value: u.id,
+        text: `${u.name || u.email} (${u.devices || 0} disp.)`,
+      })),
+    );
+    const sendUserBtn = el('button', { class: 'btn btn-outline', type: 'button', text: 'Enviar para usuario selecionado' });
+    sendUserBtn.addEventListener('click', async () => {
+      if (!userSelect.value) { toast('Selecione um usuario.', 'error'); return; }
+      loadingButton(sendUserBtn, true, 'Enviando...');
+      try {
+        const res = await API.post('admin/push/send-user', {
+          user_id: Number(userSelect.value),
+          title: titleInput.value.trim(),
+          body: bodyInput.value.trim(),
+          link: linkInput.value.trim(),
+          image: imageInput.value.trim(),
+        });
+        toast(`Enviado: ${res.sent || 0}, falhas: ${res.failed || 0}`);
+      } catch (err) { toast(err.message, 'error'); } finally { loadingButton(sendUserBtn, false); }
+    });
+
+    const sendUserCard = el('div', { class: 'admin-card' });
+    sendUserCard.append(
+      el('h2', { text: 'Enviar para um usuario' }),
+      el('p', { class: 'form-help', text: 'Use os mesmos titulo, texto, link e imagem acima. A lista mostra apenas usuarios que registraram um dispositivo Android.' }),
+      el('div', { class: 'form-grid' },
+        el('div', { class: 'field full' }, el('label', { text: 'Usuario' }), userSelect),
+      ),
+      el('div', { style: 'margin-top:12px' }, sendUserBtn),
+    );
+    main.appendChild(sendUserCard);
   }
 
   /* ---------- Privacidade ---------- */
