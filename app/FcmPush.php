@@ -4,6 +4,9 @@
  */
 class FcmPush
 {
+    /** Limite diario de pushes automaticos por usuario (ou por token anonimo). */
+    private const DAILY_LIMIT = 10;
+
     /** @var string|null Token OAuth reaproveitado dentro da mesma requisicao. */
     private static ?string $accessToken = null;
 
@@ -190,6 +193,47 @@ class FcmPush
         }
         $rows = array_slice($rows, 0, $limit);
 
+        return self::buildItems($rows);
+    }
+
+    /** Itens de push para uma lista explicita de conteudos recem-adicionados. */
+    public static function pushItemsByIds(array $contentIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $contentIds), static fn ($id) => $id > 0)));
+        if (!$ids) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $rows = Db::all(
+            "SELECT c.id, c.type, c.name, c.year,
+                    COALESCE(NULLIF(TRIM(c.description), ''), m.overview) AS description,
+                    COALESCE(NULLIF(c.poster, ''), NULLIF(c.backdrop, '')) AS poster
+               FROM contents c
+               LEFT JOIN tmdb_meta m ON m.content_id = c.id
+              WHERE c.id IN ($placeholders)
+                AND c.status = 'active' AND c.is_adult = 0
+                AND LOWER(c.name) NOT LIKE '%[xxx]%'
+                AND LOWER(c.name) NOT LIKE '%[adulto]%'
+                AND c.type IN ('movie','series')
+              ORDER BY c.created_at DESC, c.id DESC",
+            $ids
+        );
+        return self::buildItems($rows);
+    }
+
+    /** Converte linhas do banco no formato usado pelas notificacoes. */
+    private static function buildItems(array $rows): array
+    {
+        if (!$rows) {
+            return [];
+        }
+        require_once RECFLIX_ROOT . '/app/handlers/catalog.php';
+
+        $launchMovies = array_flip(cat_launchIds('movie', 180));
+        $launchSeries = array_flip(cat_launchIds('series', 90));
+        $year = (int) date('Y');
+        $featuredYears = [$year - 1, $year];
+
         $items = [];
         foreach ($rows as $r) {
             $id = (int) $r['id'];
@@ -226,38 +270,81 @@ class FcmPush
     }
 
     /**
-     * Notifica todos os dispositivos quando um titulo e adicionado.
-     * Envia no maximo cinco pushes por dispositivo, um para cada um dos cinco
-     * ultimos conteudos, com capa, titulo e sinopse reduzida.
-     * Chamado apos importacoes e cadastro manual no admin.
+     * Notifica todos os dispositivos sobre os conteudos recem-adicionados.
+     * Limite: 10 mensagens por dia por usuario (agrupado por user_id; tokens sem
+     * login sao contados individualmente). O limite vale apenas para este fluxo
+     * automatico - o envio manual do admin continua sem esse teto.
+     *
+     * @param array $contentIds IDs exatos dos conteudos novos.
      */
-    public static function notifyNewArrivals(): array
+    public static function notifyNewArrivals(array $contentIds = []): array
     {
         if (!self::enabled() || !self::configured()) {
             return ['sent' => 0, 'failed' => 0, 'skipped' => true, 'total' => 0];
         }
-        $items = self::latestPushItems(5);
+        $items = self::pushItemsByIds($contentIds);
         if (!$items) {
             return ['sent' => 0, 'failed' => 0, 'skipped' => true, 'total' => 0];
         }
+        $tokens = Db::all('SELECT token, user_id FROM push_tokens ORDER BY id');
+        if (!$tokens) {
+            return ['sent' => 0, 'failed' => 0, 'skipped' => true, 'total' => 0, 'items' => count($items)];
+        }
+
+        $today = date('Y-m-d');
+        $counts = [];
+        foreach (Db::all('SELECT user_key, COUNT(*) AS c FROM push_send_log WHERE day = ? GROUP BY user_key', [$today]) as $r) {
+            $counts[(string) $r['user_key']] = (int) $r['c'];
+        }
+
         $sent = 0;
         $failed = 0;
+        $skipped = 0;
         $errors = [];
+
         foreach ($items as $item) {
-            $res = self::sendBroadcast($item['title'], $item['body'], $item['link'], $item['image']);
-            $sent += (int) ($res['sent'] ?? 0);
-            $failed += (int) ($res['failed'] ?? 0);
-            foreach ((array) ($res['errors'] ?? []) as $error) {
-                if (count($errors) < 5) {
-                    $errors[] = $error;
+            foreach ($tokens as $tok) {
+                $token = (string) $tok['token'];
+                $userId = (int) ($tok['user_id'] ?? 0);
+                $userKey = $userId > 0 ? 'u:' . $userId : 't:' . $token;
+
+                if (($counts[$userKey] ?? 0) >= self::DAILY_LIMIT) {
+                    $skipped++;
+                    continue;
+                }
+
+                try {
+                    self::sendOne($token, (string) $item['title'], (string) $item['body'], (string) $item['link'], (string) $item['image']);
+                    $sent++;
+                    $counts[$userKey] = ($counts[$userKey] ?? 0) + 1;
+                    // O log e complementar: se falhar, o push ja foi entregue e
+                    // nao pode ser contabilizado como erro para o usuario.
+                    try {
+                        Db::q(
+                            'INSERT INTO push_send_log (user_key, user_id, token, content_id, day, sent_at) VALUES (?,?,?,?,?,NOW())',
+                            [$userKey, $userId > 0 ? $userId : null, $token, (int) $item['id'], $today]
+                        );
+                    } catch (Throwable $logError) {
+                        // Ignorado: nao invalida o envio realizado.
+                    }
+                } catch (Throwable $e) {
+                    $failed++;
+                    if (count($errors) < 5) {
+                        $errors[] = $e->getMessage();
+                    }
+                    if (stripos($e->getMessage(), 'UNREGISTERED') !== false || stripos($e->getMessage(), 'INVALID_ARGUMENT') !== false) {
+                        Db::q('DELETE FROM push_tokens WHERE token = ?', [$token]);
+                    }
                 }
             }
         }
+
         return [
             'sent' => $sent,
             'failed' => $failed,
+            'skipped' => $skipped,
             'errors' => $errors,
-            'total' => $sent + $failed,
+            'total' => $sent + $failed + $skipped,
             'items' => count($items),
             'titles' => array_column($items, 'title'),
         ];

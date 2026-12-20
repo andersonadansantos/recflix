@@ -11,6 +11,7 @@ class Importer
     private array $catCache = [];
     private array $stats = ['found' => 0, 'added' => 0, 'updated' => 0, 'errors' => 0, 'skipped' => 0];
     private array $touchedSeries = [];
+    private array $newContentIds = [];
     private array $errors = [];
 
     public function __construct(int $listId, string $mode = 'manual')
@@ -162,10 +163,10 @@ class Importer
         }
         Cache::flush();
 
-        // Avisa todos os dispositivos quando a linha "Chegando agora" ganha titulos.
-        if ((int) $this->stats['added'] > 0) {
+        // Avisa todos os dispositivos apenas sobre os conteudos realmente novos.
+        if ($this->newContentIds) {
             try {
-                FcmPush::notifyNewArrivals();
+                FcmPush::notifyNewArrivals($this->newContentIds);
             } catch (Throwable $e) {
                 // Push e complementar: uma falha nunca pode abortar a importacao.
                 Auth::log($this->listId, 'warning', 'Falha ao notificar novos titulos: ' . $e->getMessage());
@@ -242,6 +243,7 @@ class Importer
                     'source_list_id' => $this->listId,
                 ]);
                 $this->stats['added']++;
+                $this->newContentIds[] = (int) $id;
                 $series = Db::one('SELECT * FROM contents WHERE id = ?', [$id]);
             } else {
                 $this->stats['updated']++;
@@ -308,6 +310,7 @@ class Importer
                 'source_list_id' => $this->listId,
             ]);
             $this->stats['added']++;
+            $this->newContentIds[] = (int) $contentId;
             $this->upsertSource($contentId, null, $key, $entry, $listPriority, true);
             return;
         }

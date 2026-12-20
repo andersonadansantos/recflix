@@ -106,6 +106,20 @@ $schema = [
   KEY idx_profile (profile_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
+"CREATE TABLE IF NOT EXISTS push_send_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_key VARCHAR(255) NOT NULL,
+  user_id INT UNSIGNED NULL,
+  token VARCHAR(512) NOT NULL,
+  content_id INT UNSIGNED NOT NULL,
+  day DATE NOT NULL,
+  sent_at DATETIME NOT NULL,
+  KEY idx_day_user (day, user_key),
+  KEY idx_user_day (user_key, day),
+  KEY idx_token (token(191)),
+  KEY idx_content (content_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
 "CREATE TABLE IF NOT EXISTS m3u_lists (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(150) NOT NULL,

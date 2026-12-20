@@ -611,7 +611,7 @@ function handle_admin(string $action, string $method): void
         $data['source_list_id'] = null;
         $newId = Db::insert('contents', $data);
         try {
-            FcmPush::notifyNewArrivals();
+            FcmPush::notifyNewArrivals([$newId]);
         } catch (Throwable $e) {
             // O conteudo ja foi salvo; falha de push nao pode invalida-lo.
         }
