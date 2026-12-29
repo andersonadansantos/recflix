@@ -399,6 +399,7 @@ const App = (() => {
       renderLogin();
       return true;
     }
+    syncNativePushToken();
     if (!State.profile && State.profiles && State.profiles.length) {
       try { await API.post('profiles/select', { id: State.profiles[0].id }); await refreshSession(); } catch (e) { /* ignora */ }
     }
@@ -429,6 +430,7 @@ const App = (() => {
       renderLogin();
       return true;
     }
+    syncNativePushToken();
     let backTo = '';
     try {
       backTo = sessionStorage.getItem(FB_BACK_KEY) || '';

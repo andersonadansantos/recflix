@@ -13,6 +13,16 @@ public final class UrlPolicy {
 
     public static final String SITE_HOST = "recflix.com.br";
 
+    /**
+     * Dominios de login OAuth que precisam abrir dentro da WebView do app,
+     * para o usuario nao ser jogado para o navegador ou para o app do Facebook.
+     */
+    private static final String[] OAUTH_HOSTS = {
+            "accounts.google.com",
+            "accounts.google.com.br",
+            "facebook.com",
+    };
+
     public enum Decision {
         /** Load inside the app WebView. */
         IN_APP,
@@ -62,13 +72,24 @@ public final class UrlPolicy {
                 if (host.equals(allowedHost) || host.endsWith("." + allowedHost)) {
                     return Decision.IN_APP;
                 }
+                for (String oauthHost : OAUTH_HOSTS) {
+                    if (host.equals(oauthHost) || host.endsWith("." + oauthHost)) {
+                        return Decision.IN_APP;
+                    }
+                }
                 return Decision.EXTERNAL_APP;
             }
 
             if ("tel".equals(normalized) || "sms".equals(normalized)
                     || "mailto".equals(normalized) || "market".equals(normalized)
-                    || "intent".equals(normalized) || "geo".equals(normalized)) {
+                    || "geo".equals(normalized)) {
                 return Decision.EXTERNAL_APP;
+            }
+
+            // intent:// (e schemes nativos como fb://) nao abrem fora do app:
+            // o Google e o Facebook tentam abrir o app nativo durante o OAuth.
+            if ("intent".equals(normalized)) {
+                return Decision.BLOCKED;
             }
 
             if ("javascript".equals(normalized) || "about".equals(normalized)

@@ -33,6 +33,38 @@ public class UrlPolicyTest {
     }
 
     @Test
+    public void googleAndFacebookOauthStayInsideWebView() {
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://accounts.google.com/o/oauth2/v2/auth?client_id=123&redirect_uri=https://recflix.com.br/auth/google/callback"));
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://accounts.google.com/v3/signin/identifier"));
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://accounts.google.com.br/o/oauth2/auth"));
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://www.facebook.com/v19.0/dialog/oauth?client_id=123"));
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://m.facebook.com/login.php?next=oauth"));
+        assertEquals(UrlPolicy.Decision.IN_APP,
+                UrlPolicy.decide("https://recflix.com.br/auth/google/callback?code=abc&state=xyz"));
+    }
+
+    @Test
+    public void lookalikeOauthHostsStillOpenOutside() {
+        assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("https://accounts.google.com.evil.test/login"));
+        assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("https://evilaccounts.google.com/login"));
+        assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("https://evilfacebook.com/login"));
+        assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("https://facebook.com.evil.test/login"));
+        assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("https://support.google.com/accounts"));
+    }
+
+    @Test
+    public void nativeAppDeepLinkSchemesAreBlocked() {
+        assertEquals(UrlPolicy.Decision.BLOCKED,
+                UrlPolicy.decide("intent://accounts.google.com/?browser_fallback_url=https://evil.test#Intent;scheme=https;end"));
+        assertEquals(UrlPolicy.Decision.BLOCKED, UrlPolicy.decide("fb://login"));
+    }
+
+    @Test
     public void phoneMailAndStoreLinksOpenOutside() {
         assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("tel:+5511999999999"));
         assertEquals(UrlPolicy.Decision.EXTERNAL_APP, UrlPolicy.decide("mailto:contato@recflix.com.br"));

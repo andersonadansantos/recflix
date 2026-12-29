@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recflix-shell-v58';
+const CACHE_NAME = 'recflix-shell-v60';
 // CSS e JS entram no cache pelo primeiro acesso, com a versao na URL.
 const SHELL = [
   './',
@@ -32,6 +32,11 @@ self.addEventListener('fetch', (event) => {
   // Nunca cachear a API (sessao/CSRF e dados mudam a cada requisicao),
   // inclusive quando o app esta publicado em subdiretorio (ex.: /recflix/api.php).
   if (url.pathname.endsWith('/api.php') || url.pathname.includes('/api/')) return;
+  // Login social (Google/Facebook): deixar a navegacao e os 302 acontecerem no
+  // navegador/WebView, sem passar por fetch() do Service Worker. Assim os
+  // cookies de sessao e o redirect para accounts.google.com/facebook.com ficam
+  // no mesmo WebView e nao caem no fallback de index.html.
+  if (url.pathname.includes('/auth/')) return;
 
   // HTML sempre vem da rede: o cache so entra quando nao ha internet.
   // Assim uma atualizacao do site chega na primeira visita.

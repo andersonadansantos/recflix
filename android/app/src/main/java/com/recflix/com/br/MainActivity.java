@@ -40,6 +40,13 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.webkit.UserAgentMetadata;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -128,6 +135,11 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setGeolocationEnabled(false);
 
+        // Faz o login Google/Facebook abrir dentro da WebView sem o bloqueio de
+        // "navegador nao seguro" do Google por deteccao de WebView no User-Agent.
+        settings.setUserAgentString(UserAgentPolicy.clean(settings.getUserAgentString()));
+        applyWebViewDisguise(settings);
+
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -147,6 +159,39 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> registerPushToken());
             }
         }, "RecflixNative");
+    }
+
+    /**
+     * Alem do User-Agent, o Google checa Client Hints ("Android WebView") e o
+     * header X-Requested-With enviado pela WebView com o pacote do app.
+     */
+    private void applyWebViewDisguise(WebSettings settings) {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+                UserAgentMetadata metadata = WebSettingsCompat.getUserAgentMetadata(settings);
+                if (metadata != null && metadata.getBrandVersionList() != null) {
+                    List<UserAgentMetadata.BrandVersion> brands = new ArrayList<>();
+                    for (UserAgentMetadata.BrandVersion bv : metadata.getBrandVersionList()) {
+                        String brand = bv.getBrand();
+                        if (brand != null && brand.toLowerCase(Locale.ROOT).contains("webview")) {
+                            brand = "Google Chrome";
+                        }
+                        brands.add(new UserAgentMetadata.BrandVersion.Builder(bv)
+                                .setBrand(brand)
+                                .build());
+                    }
+                    UserAgentMetadata cleaned = new UserAgentMetadata.Builder(metadata)
+                            .setBrandVersionList(brands)
+                            .build();
+                    WebSettingsCompat.setUserAgentMetadata(settings, cleaned);
+                }
+            }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, Collections.emptySet());
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Falha ao ajustar identificacao da WebView", e);
+        }
     }
 
     private void configureMainClients(WebView target) {

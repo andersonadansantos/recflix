@@ -42,7 +42,14 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $apk = Join-Path $root 'app\build\outputs\apk\release\app-release.apk'
 $aab = Join-Path $root 'app\build\outputs\bundle\release\app-release.aab'
 
-Copy-Item -LiteralPath $apk -Destination (Join-Path $dist 'Recflix-1.1-webview.apk') -Force
-Copy-Item -LiteralPath $aab -Destination (Join-Path $dist 'Recflix-1.1-webview.aab') -Force
+$gradleFile = Get-Content -LiteralPath (Join-Path $root 'app\build.gradle') -Raw
+if ($gradleFile -match "versionName\s+'([^']+)'") {
+    $versionName = $Matches[1]
+} else {
+    $versionName = '1.2-webview'
+}
+
+Copy-Item -LiteralPath $apk -Destination (Join-Path $dist "Recflix-$versionName.apk") -Force
+Copy-Item -LiteralPath $aab -Destination (Join-Path $dist "Recflix-$versionName.aab") -Force
 
 Get-ChildItem -LiteralPath $dist | Select-Object Name, Length, LastWriteTime
