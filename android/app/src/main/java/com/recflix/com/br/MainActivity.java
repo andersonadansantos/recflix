@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
     private String fcmToken;
     private String pendingRoute;
     private long lastTokenSync;
+    private boolean googleAuthRetried;
+    private boolean oauthRecoveryInProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -217,6 +219,12 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 mainFrameFailed = false;
+                if (oauthRecoveryInProgress) {
+                    oauthRecoveryInProgress = false;
+                } else if (url != null && url.startsWith(BuildConfig.SITE_URL)
+                        && url.contains("/auth/google/start")) {
+                    googleAuthRetried = false;
+                }
                 hideError();
                 progressBar.setProgress(0);
                 progressBar.setVisibility(View.VISIBLE);
@@ -251,9 +259,32 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 400) {
-                    showError(getString(R.string.error_http));
+                if (!request.isForMainFrame() || response.getStatusCode() < 400) {
+                    return;
                 }
+                // O Google pode devolver 404/400 quando a sessao OAuth guardada no WebView
+                // esta antiga ou aponta para o consentimento legado (desativado). Limpa os
+                // cookies do Google e reinicia o fluxo uma vez, com estado novo.
+                Uri failing = request.getUrl();
+                String host = failing == null || failing.getHost() == null ? "" : failing.getHost().toLowerCase(Locale.ROOT);
+                boolean googleAuthPage = host.equals("accounts.google.com")
+                        || host.endsWith(".accounts.google.com")
+                        || host.equals("accounts.google.com.br")
+                        || (host.equals(SITE_HOST) && failing.getPath() != null
+                                && failing.getPath().startsWith("/auth/google/"));
+                boolean legacyConsent = failing.getPath() != null
+                        && failing.getPath().contains("/signin/oauth/legacy/consent");
+                int status = response.getStatusCode();
+                boolean oauthBroken = status == 404 && googleAuthPage
+                        || (status == 400 && legacyConsent && googleAuthPage);
+                if (oauthBroken && !googleAuthRetried) {
+                    googleAuthRetried = true;
+                    oauthRecoveryInProgress = true;
+                    clearOAuthCookies(true);
+                    view.loadUrl(BuildConfig.SITE_URL + "/auth/google/start?mode=login");
+                    return;
+                }
+                showError(getString(R.string.error_http));
             }
         });
 
@@ -290,6 +321,15 @@ public class MainActivity extends Activity {
     private boolean handleUrl(String url) {
         UrlPolicy.Decision decision = UrlPolicy.decide(url, SITE_HOST);
         if (decision == UrlPolicy.Decision.IN_APP) {
+            // Cada inicio de login social comeca com estado OAuth limpo no WebView,
+            // evitando sessoes antigas do Google/Facebook que geram erro 404/400.
+            if (isOAuthStart(url, "/auth/google/start")) {
+                googleAuthRetried = false;
+                oauthRecoveryInProgress = false;
+                clearOAuthCookies(true);
+            } else if (isOAuthStart(url, "/auth/facebook/start")) {
+                clearOAuthCookies(false);
+            }
             return false;
         }
         if (decision == UrlPolicy.Decision.EXTERNAL_APP) {
@@ -298,6 +338,66 @@ public class MainActivity extends Activity {
         }
         Log.w(TAG, "Blocked URL: " + url);
         return true;
+    }
+
+    private boolean isOAuthStart(String url, String path) {
+        if (url == null) {
+            return false;
+        }
+        try {
+            Uri uri = Uri.parse(url);
+            String host = uri.getHost();
+            String uriPath = uri.getPath();
+            return SITE_HOST.equalsIgnoreCase(host)
+                    && uriPath != null
+                    && (uriPath.equals(path) || uriPath.equals(path + "/"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Remove apenas cookies do provedor social, preservando a sessao do Recflix. */
+    private void clearOAuthCookies(boolean google) {
+        try {
+            CookieManager cookies = CookieManager.getInstance();
+            String[] domains = google
+                    ? new String[]{"accounts.google.com", "accounts.google.com.br",
+                            "google.com", "google.com.br"}
+                    : new String[]{"facebook.com", "m.facebook.com"};
+            for (String domain : domains) {
+                removeDomainCookies(cookies, domain);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                cookies.flush();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Falha ao limpar cookies OAuth", e);
+        }
+    }
+
+    private void removeDomainCookies(CookieManager cookies, String domain) {
+        String url = "https://" + domain;
+        String header = cookies.getCookie(url);
+        if (header == null || header.trim().isEmpty()) {
+            return;
+        }
+        for (String part : header.split(";")) {
+            String pair = part.trim();
+            int eq = pair.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            String name = pair.substring(0, eq).trim();
+            String expired = name + "=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/";
+            // Cookies com prefixo __Host- (ex.: __Host-GAPS, usado pelo Google OAuth)
+            // exigem ausencia de Domain; com Domain o Chromium rejeita a expiracao.
+            if (name.startsWith("__Host-")) {
+                cookies.setCookie(url, expired + "; Secure");
+                continue;
+            }
+            cookies.setCookie(url, expired + "; Domain=" + domain);
+            cookies.setCookie(url, expired + "; Domain=." + domain);
+        }
     }
 
     /**
@@ -531,6 +631,8 @@ public class MainActivity extends Activity {
     }
 
     private void loadSite() {
+        googleAuthRetried = false;
+        oauthRecoveryInProgress = false;
         hideError();
         progressBar.setProgress(0);
         progressBar.setVisibility(View.VISIBLE);

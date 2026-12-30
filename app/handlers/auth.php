@@ -269,6 +269,8 @@ function handle_auth(string $action, string $method): void
             'state' => $state,
             'code_challenge' => $challenge,
             'code_challenge_method' => 'S256',
+            'prompt' => 'select_account',
+            'include_granted_scopes' => 'true',
         ];
         header('Location: https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params), true, 302);
         exit;
