@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private long lastTokenSync;
     private boolean googleAuthRetried;
     private boolean oauthRecoveryInProgress;
+    private boolean oauthInProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -221,9 +222,11 @@ public class MainActivity extends Activity {
                 mainFrameFailed = false;
                 if (oauthRecoveryInProgress) {
                     oauthRecoveryInProgress = false;
-                } else if (url != null && url.startsWith(BuildConfig.SITE_URL)
-                        && url.contains("/auth/google/start")) {
+                } else if (isOAuthStart(url, "/auth/google/start")) {
                     googleAuthRetried = false;
+                }
+                if (isSiteUrl(url) && !isAuthPath(url)) {
+                    oauthInProgress = false;
                 }
                 hideError();
                 progressBar.setProgress(0);
@@ -272,11 +275,8 @@ public class MainActivity extends Activity {
                         || host.equals("accounts.google.com.br")
                         || (host.equals(SITE_HOST) && failing.getPath() != null
                                 && failing.getPath().startsWith("/auth/google/"));
-                boolean legacyConsent = failing.getPath() != null
-                        && failing.getPath().contains("/signin/oauth/legacy/consent");
                 int status = response.getStatusCode();
-                boolean oauthBroken = status == 404 && googleAuthPage
-                        || (status == 400 && legacyConsent && googleAuthPage);
+                boolean oauthBroken = (status == 404 || status == 400) && googleAuthPage;
                 if (oauthBroken && !googleAuthRetried) {
                     googleAuthRetried = true;
                     oauthRecoveryInProgress = true;
@@ -326,10 +326,21 @@ public class MainActivity extends Activity {
             if (isOAuthStart(url, "/auth/google/start")) {
                 googleAuthRetried = false;
                 oauthRecoveryInProgress = false;
+                oauthInProgress = true;
                 clearOAuthCookies(true);
             } else if (isOAuthStart(url, "/auth/facebook/start")) {
+                oauthInProgress = true;
                 clearOAuthCookies(false);
+            } else if (isSiteUrl(url) && !isAuthPath(url)) {
+                oauthInProgress = false;
             }
+            return false;
+        }
+        // Enquanto o OAuth esta em andamento, nenhum redirecionamento http(s) pode
+        // sair da WebView (ex.: www.google.com, signin.googleapis.com). Links
+        // intent://, fb:// e outros schemes nativos continuam bloqueados.
+        if (oauthInProgress && isHttpUrl(url)) {
+            Log.d(TAG, "OAuth mantido na WebView: " + url);
             return false;
         }
         if (decision == UrlPolicy.Decision.EXTERNAL_APP) {
@@ -338,6 +349,37 @@ public class MainActivity extends Activity {
         }
         Log.w(TAG, "Blocked URL: " + url);
         return true;
+    }
+
+    private boolean isHttpUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        String normalized = url.toLowerCase(Locale.ROOT);
+        return normalized.startsWith("https://") || normalized.startsWith("http://");
+    }
+
+    private boolean isSiteUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        try {
+            return SITE_HOST.equalsIgnoreCase(Uri.parse(url).getHost());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isAuthPath(String url) {
+        if (url == null) {
+            return false;
+        }
+        try {
+            String path = Uri.parse(url).getPath();
+            return path != null && path.startsWith("/auth/");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean isOAuthStart(String url, String path) {
@@ -411,6 +453,10 @@ public class MainActivity extends Activity {
             String normalized = scheme == null ? "" : scheme.toLowerCase(Locale.ROOT);
             if ("http".equals(normalized) || "https".equals(normalized)) {
                 return false;
+            }
+            if (oauthInProgress) {
+                Log.w(TAG, "Blocked popup URL during OAuth: " + url);
+                return true;
             }
             openExternal(url);
             return true;
@@ -633,6 +679,7 @@ public class MainActivity extends Activity {
     private void loadSite() {
         googleAuthRetried = false;
         oauthRecoveryInProgress = false;
+        oauthInProgress = false;
         hideError();
         progressBar.setProgress(0);
         progressBar.setVisibility(View.VISIBLE);
