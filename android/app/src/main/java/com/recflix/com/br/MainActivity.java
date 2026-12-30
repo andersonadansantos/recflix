@@ -277,11 +277,16 @@ public class MainActivity extends Activity {
                                 && failing.getPath().startsWith("/auth/google/"));
                 int status = response.getStatusCode();
                 boolean oauthBroken = (status == 404 || status == 400) && googleAuthPage;
+                Log.w(TAG, "HTTP " + status + " main frame: " + failing
+                        + " googleAuth=" + googleAuthPage + " retried=" + googleAuthRetried);
                 if (oauthBroken && !googleAuthRetried) {
                     googleAuthRetried = true;
                     oauthRecoveryInProgress = true;
                     clearOAuthCookies(true);
-                    view.loadUrl(BuildConfig.SITE_URL + "/auth/google/start?mode=login");
+                    // loadUrl sincrono dentro de onReceivedHttpError e ignorado pelo WebView
+                    // enquanto a navegacao atual ainda esta sendo concluida.
+                    final WebView targetView = view;
+                    view.post(() -> targetView.loadUrl(BuildConfig.SITE_URL + "/auth/google/start?mode=login"));
                     return;
                 }
                 showError(getString(R.string.error_http));
